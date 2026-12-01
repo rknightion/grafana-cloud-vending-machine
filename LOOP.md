@@ -78,6 +78,6 @@ issue, pull request or doc. The tracker working model is `~/repos/agent-docs/doc
 
 ## Lane brief
 
-Registries are wiring-pass owned, so a lane's acceptance check is its package tests plus a YAML
-parse of the documents it wrote; one gate owner runs `just check` on the integrated tree. A lane
-needing another lane's file returns the exact edit; a lane that finds the gate red on `main` stops.
+Registries are wiring-pass owned, so a lane writes its source and YAML and runs no tests, lints or gate
+on the host: hosted CI's `ci-success` on the pull request is the gate. A lane needing another lane's
+file returns the exact edit; a lane that finds `main` red stops.
