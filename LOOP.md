@@ -14,11 +14,11 @@ issue, pull request or doc. The tracker working model is `~/repos/agent-docs/doc
 
 ## Queue
 
-- The queue is `just tracker queue`: open issues at Project Status Ready on the rknightion Project.
-- A charter selects work by labels (`type:task`, `type:bug`, `type:feature`, `needs-owner`,
-  `needs-triage`) and Project fields (Status, Priority, Effort, Lane). Never queue a `needs-owner` or
+- The queue is open issues labelled `ready` (`gh issue list --state open --label ready`).
+- A charter selects among ready issues by kind, area, repo-local labels and priority (`p1` to `p3`).
+  Never queue a `needs-owner` or
   `needs-triage` issue, or the Dependency Dashboard.
-- Only the root writes issues and the Project, through `just tracker`. A lane returns the status and
+- Only the root writes issues and labels, using `gh`. A lane returns the status and
   the AC ticks it wants.
 - A queue row names the issue as `#N`. A legacy board id (`GCV-0075`) resolves with `just issue <ID>`;
   `.github/tracker/id-map.json` is the map.
