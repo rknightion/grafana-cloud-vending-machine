@@ -78,6 +78,12 @@ issue, pull request or doc. The tracker working model is `~/repos/agent-docs/doc
 
 ## Lane brief
 
-Registries are wiring-pass owned, so a lane writes its source and YAML and runs no tests, lints or gate
-on the host: hosted CI's `ci-success` on the pull request is the gate. A lane needing another lane's
-file returns the exact edit; a lane that finds `main` red stops.
+Registries are wiring-pass owned, so a lane writes its source and YAML and leaves heavy/full and
+Docker gates (`just check` / `scripts/validate.sh`, `just test` `-race` with envtest, and container
+builds) to hosted CI's `ci-success` on the pull request. Before pushing, run cheap, Docker-free
+local formatting, light lint and typecheck (`just fmt` / `just fmt-check`, `just lint` for `go vet`
+and tidy checks, with stdin from `/dev/null`) on changed files or packages so trivial errors fail
+locally. Do not wait on draft pull requests for red proof, do not wait for `main` runs between
+landings (verify `ci-required` once on final `main` after all merges), and do not re-sync branches on
+unrelated `main` moves unless there is a conflict or changed files overlap. A lane needing another
+lane's file returns the exact edit; a lane that finds `main` red stops.
