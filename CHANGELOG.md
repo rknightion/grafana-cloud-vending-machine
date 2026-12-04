@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.3.8](https://github.com/rknightion/grafana-cloud-vending-machine/compare/v3.3.7...v3.3.8) (2026-12-04)
+
+
+### Documentation
+
+* **loop:** align LOOP.md landing rules and add ci-budget ([#360](https://github.com/rknightion/grafana-cloud-vending-machine/issues/360)) ([f0796ef](https://github.com/rknightion/grafana-cloud-vending-machine/commit/f0796ef4dbba1448af8a9c1d3de0c9fd118847f3))
+
 ## [3.3.7](https://github.com/rknightion/grafana-cloud-vending-machine/compare/v3.3.6...v3.3.7) (2026-12-03)
 
 
