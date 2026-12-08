@@ -1,8 +1,9 @@
 package main
 
 import (
-	"github.com/crossplane/function-sdk-go/errors"
 	"time"
+
+	"github.com/crossplane/function-sdk-go/errors"
 )
 
 // expiryArmingPermitted is only an additional timing gate. The caller must

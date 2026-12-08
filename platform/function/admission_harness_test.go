@@ -50,7 +50,7 @@ func crdsFromXRD(path string) ([]*apiextensionsv1.CustomResourceDefinition, erro
 	for {
 		var document map[string]any
 		err := decoder.Decode(&document)
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			break
 		}
 		if err != nil {
@@ -488,7 +488,7 @@ func catalogExamples(t *testing.T, wanted map[string]struct{}) ([]catalogExample
 		for {
 			var object unstructured.Unstructured
 			err := decoder.Decode(&object)
-			if err == io.EOF {
+			if errors.Is(err, io.EOF) {
 				break
 			}
 			if err != nil {

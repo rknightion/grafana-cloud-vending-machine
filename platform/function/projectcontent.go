@@ -66,7 +66,7 @@ func configuredProjectContent(xr, config map[string]any) (projectContentProfile,
 	if err != nil {
 		return p, fmt.Errorf("central-stack: %w", err)
 	}
-	if len(consumer.scopes) != 2 || !((consumer.scopes[0] == "metrics:read" && consumer.scopes[1] == "logs:read") || (consumer.scopes[1] == "metrics:read" && consumer.scopes[0] == "logs:read")) {
+	if len(consumer.scopes) != 2 || ((consumer.scopes[0] != "metrics:read" || consumer.scopes[1] != "logs:read") && (consumer.scopes[1] != "metrics:read" || consumer.scopes[0] != "logs:read")) {
 		return p, fmt.Errorf("central-stack consumer scopes must be exactly metrics:read and logs:read")
 	}
 	for _, raw := range profiles {
