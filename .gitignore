@@ -42,3 +42,6 @@ codex/
 
 # loop-pi (pi-subagents writes .pi/subagents/)
 .pi/
+
+# Pinned Quint CLI install from tools/quint/package-lock.json
+/tools/quint/node_modules/
