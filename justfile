@@ -96,6 +96,23 @@ test filter="":
 public-release-scan:
     ./scripts/public-release-scan.sh
 
+# typecheck, simulate invariants, and run scenario tests for the OnCall migration-journal Quint model
+[group('check')]
+[no-exit-message]
+spec-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    command -v node >/dev/null 2>&1 || { echo "node is required for spec-check" >&2; exit 1; }
+    expected_version="$(node -e 'console.log(require("./tools/quint/package.json").devDependencies["@informalsystems/quint"])')"
+    quint_bin="tools/quint/node_modules/.bin/quint"
+    if [[ ! -x "$quint_bin" ]] || [[ "$("$quint_bin" --version)" != "$expected_version" ]]; then
+      command -v npm >/dev/null 2>&1 || { echo "npm is required to install pinned quint ${expected_version} from tools/quint/package-lock.json" >&2; exit 1; }
+      npm ci --prefix tools/quint --ignore-scripts --no-audit --no-fund
+    fi
+    spec="platform/function/oncallidentity_journal.qnt"
+    "$quint_bin" run "$spec" --backend=typescript --main=oncallidentity_journal --invariant=safetyInvariants --max-samples=250 --max-steps=25 --seed=0x20260380 --verbosity=1
+    "$quint_bin" test "$spec" --backend=typescript --main=oncallidentity_journal --seed=0x20260380 --verbosity=1
+
 # THE GATE — exactly what CI runs; byte-for-byte the same script, zero drift
 [group('check')]
 [no-exit-message]

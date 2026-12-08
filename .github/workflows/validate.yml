@@ -109,6 +109,23 @@ jobs:
           CUSTOMER_IDENTIFIER_PATTERN: ${{ secrets.CUSTOMER_IDENTIFIER_PATTERN }}
           GCVM_SCAN_ALLOW_MISSING_PATTERNS: ${{ github.event.pull_request.head.repo.fork && '1' || '0' }}
 
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      - name: Install pinned Quint
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --prefix tools/quint --ignore-scripts --no-audit --no-fund
+          expected_version="$(node -e 'console.log(require("./tools/quint/package.json").devDependencies["@informalsystems/quint"])')"
+          actual_version="$(tools/quint/node_modules/.bin/quint --version)"
+          test "$actual_version" = "$expected_version" || { echo "Expected quint ${expected_version}, found ${actual_version}" >&2; exit 1; }
+
+      - name: Run spec-check
+        run: just spec-check
+
   # zizmor fails a pull request on any finding (enforce); push runs upload SARIF instead.
   zizmor:
     permissions:
