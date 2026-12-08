@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"go/ast"
 	"go/parser"
@@ -650,7 +651,7 @@ func providerActivationPolicy(t *testing.T, path string) (string, map[string]boo
 	if err != nil {
 		t.Fatalf("open provider policy: %v", err)
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 	decoder := yaml.NewDecoder(file)
 	var packageDigest string
 	activated := map[string]bool{}
@@ -663,7 +664,7 @@ func providerActivationPolicy(t *testing.T, path string) (string, map[string]boo
 			} `yaml:"spec"`
 		}
 		err := decoder.Decode(&document)
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			break
 		}
 		if err != nil {

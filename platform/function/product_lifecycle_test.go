@@ -1,9 +1,10 @@
 package main
 
 import (
-	"github.com/crossplane/function-sdk-go/resource"
 	"testing"
 	"time"
+
+	"github.com/crossplane/function-sdk-go/resource"
 )
 
 func TestSMWholeSetOwnsExternalCheckDeletion(t *testing.T) {

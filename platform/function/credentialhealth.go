@@ -5,7 +5,7 @@ import (
 	"github.com/crossplane/function-sdk-go/resource"
 )
 
-const credentialHealthConfigKey = "_credentialHealth"
+const credentialHealthConfigKey = "_credentialHealth" //nolint:gosec // G101: internal config key name, not a credential.
 
 type rotatingTokenKind struct {
 	apiVersion string

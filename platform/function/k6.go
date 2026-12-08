@@ -150,7 +150,7 @@ func renderK6Project(xr map[string]any, observed map[resource.Name]resource.Obse
 				"name": providerCredentialsSecret, "creationPolicy": "Owner", "deletionPolicy": "Retain",
 				"template": map[string]any{
 					"engineVersion": "v2",
-					"data":          map[string]any{"credentials": `{"k6_access_token":{{ .k6AccessToken | toJson }}}`},
+					"data":          map[string]any{"credentials": `{"k6_access_token":{{ .k6AccessToken | toJson }}}`}, //nolint:gosec // G101: ExternalSecret Go template expression, not a hardcoded credential.
 				},
 			},
 			"data": []any{map[string]any{

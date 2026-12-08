@@ -1,8 +1,9 @@
 package main
 
 import (
-	"github.com/crossplane/function-sdk-go/resource"
 	"testing"
+
+	"github.com/crossplane/function-sdk-go/resource"
 )
 
 func TestProviderAdmissionNewSurfaces(t *testing.T) {

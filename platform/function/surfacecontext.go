@@ -2,9 +2,10 @@ package main
 
 import (
 	"fmt"
+	"net/url"
+
 	fnv1 "github.com/crossplane/function-sdk-go/proto/v1"
 	"github.com/crossplane/function-sdk-go/request"
-	"net/url"
 )
 
 // observedSurfaceStackConfig supplies new product renderers with identity-bound

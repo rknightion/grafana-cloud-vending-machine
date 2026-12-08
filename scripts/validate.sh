@@ -423,14 +423,15 @@ ruby -ryaml -e '
   end
 '
 
-if [[ -n $(gofmt -l platform/function/*.go) ]]; then
-  echo "Go source is not formatted:" >&2
-  gofmt -l platform/function/*.go >&2
-  exit 1
-fi
-
 (
   cd platform/function
+  golangci-lint fmt --diff
+  golangci-lint run ./...
+  deadcode_out="$(go tool deadcode -test ./...)"
+  if [[ -n "$deadcode_out" ]]; then
+    printf '%s\n' "$deadcode_out" >&2
+    exit 1
+  fi
   go mod tidy
   git diff --exit-code -- go.mod go.sum
   go test -v -race -cover ./...

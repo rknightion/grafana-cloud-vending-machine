@@ -807,7 +807,7 @@ func renderStack(xr map[string]any, observed map[resource.Name]resource.Observed
 				"name": credentialSecret, "creationPolicy": "Owner", "deletionPolicy": "Retain",
 				"template": map[string]any{
 					"engineVersion": "v2",
-					"data":          map[string]any{"credentials": `{"auth":{{ .stackServiceAccountToken | toJson }},"url":{{ .stackURL | toJson }},"fleet_management_auth":{{ .fleetManagementAuth | toJson }}}`},
+					"data":          map[string]any{"credentials": `{"auth":{{ .stackServiceAccountToken | toJson }},"url":{{ .stackURL | toJson }},"fleet_management_auth":{{ .fleetManagementAuth | toJson }}}`}, //nolint:gosec // G101: ExternalSecret Go template expression, not a hardcoded credential.
 				},
 			},
 			"data": []any{

@@ -1,10 +1,11 @@
 package main
 
 import (
-	fnv1 "github.com/crossplane/function-sdk-go/proto/v1"
-	"github.com/crossplane/function-sdk-go/resource"
 	"strings"
 	"testing"
+
+	fnv1 "github.com/crossplane/function-sdk-go/proto/v1"
+	"github.com/crossplane/function-sdk-go/resource"
 )
 
 func TestSCIMStackRequestsRejected(t *testing.T) {

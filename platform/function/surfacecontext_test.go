@@ -2,10 +2,11 @@ package main
 
 import (
 	"context"
-	fnv1 "github.com/crossplane/function-sdk-go/proto/v1"
-	"github.com/crossplane/function-sdk-go/resource"
 	"strings"
 	"testing"
+
+	fnv1 "github.com/crossplane/function-sdk-go/proto/v1"
+	"github.com/crossplane/function-sdk-go/resource"
 )
 
 func TestSurfaceStackContextRejectsInputSpoofAndBindsObservedIdentity(t *testing.T) {

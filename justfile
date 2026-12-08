@@ -3,6 +3,9 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 # renovate: datasource=github-releases depName=kubernetes-sigs/controller-tools extractVersion=^envtest-v(?<version>.*)$
 export ENVTEST_KUBERNETES_VERSION := "1.37.0"
 
+# renovate: datasource=github-releases depName=golangci/golangci-lint
+golangci_lint_version := "2.15.0"
+
 # show the task surface
 default:
     @just --list
@@ -13,6 +16,8 @@ setup:
     @command -v ruby >/dev/null
     @command -v kubectl >/dev/null
     @command -v go >/dev/null
+    @command -v golangci-lint >/dev/null
+    @actual_lint_version="$(golangci-lint version --short)"; test "$actual_lint_version" = "{{ golangci_lint_version }}" || { echo "Expected golangci-lint {{ golangci_lint_version }}, found $actual_lint_version" >&2; exit 1; }
     @test -x "${KUBEBUILDER_ASSETS:?Run just envtest, then export the KUBEBUILDER_ASSETS path it prints}/kube-apiserver" && test -x "${KUBEBUILDER_ASSETS}/etcd" || { echo 'KUBEBUILDER_ASSETS has no kube-apiserver and etcd. Run just envtest and export the path it prints.' >&2; exit 1; }
     @actual_version="$("${KUBEBUILDER_ASSETS}/kube-apiserver" --version)"; expected_version="Kubernetes v${ENVTEST_KUBERNETES_VERSION}"; test "$actual_version" = "$expected_version" || { echo "Expected envtest $expected_version, found $actual_version" >&2; exit 1; }
     cd platform/function && go mod download
@@ -60,20 +65,22 @@ cloud-bootstrap:
 # format Go source and the justfile in place
 [group('check')]
 fmt:
-    cd platform/function && gofmt -l -s -w .
+    cd platform/function && golangci-lint fmt
     just --fmt
 
 # verify formatting without mutating; never modifies files
 [group('check')]
 [no-exit-message]
 fmt-check:
-    cd platform/function && test -z "$(gofmt -l .)" || (cd platform/function && gofmt -l . && exit 1)
+    cd platform/function && golangci-lint fmt --diff
     just --fmt --check
 
-# go vet plus the go.mod/go.sum tidiness check CI enforces
+# run golangci-lint, deadcode reachability, go vet, and the go.mod/go.sum tidiness check
 [group('check')]
 [no-exit-message]
 lint:
+    cd platform/function && golangci-lint run ./...
+    cd platform/function && { out="$(go tool deadcode -test ./...)" && test -z "$out" || { printf '%s\n' "$out" >&2; exit 1; }; }
     cd platform/function && go vet ./...
     cd platform/function && go mod tidy
     cd platform/function && git diff --exit-code -- go.mod go.sum

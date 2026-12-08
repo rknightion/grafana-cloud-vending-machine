@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -30,7 +31,7 @@ func installCompositionAdmissionPolicies(t testing.TB, e *admissionEnv, paths []
 		decoder := yaml.NewYAMLOrJSONDecoder(bytes.NewReader(raw), 4096)
 		for {
 			obj := &unstructured.Unstructured{}
-			if err := decoder.Decode(&obj.Object); err == io.EOF {
+			if err := decoder.Decode(&obj.Object); errors.Is(err, io.EOF) {
 				break
 			} else if err != nil {
 				return err

@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -26,7 +27,7 @@ func assertsAdmissionDocuments(t *testing.T) map[string]*unstructured.Unstructur
 	result := map[string]*unstructured.Unstructured{}
 	for {
 		obj := &unstructured.Unstructured{}
-		if err := decoder.Decode(&obj.Object); err == io.EOF {
+		if err := decoder.Decode(&obj.Object); errors.Is(err, io.EOF) {
 			break
 		} else if err != nil {
 			t.Fatal(err)
@@ -124,7 +125,9 @@ func TestAssertsAdmissionPlatformCaps(t *testing.T) {
 	if err := applyUntil("valid", "baseline", false); err != nil {
 		t.Fatal(err)
 	}
-	applyUntil("sparse", "sparse", false)
+	if err := applyUntil("sparse", "sparse", false); err != nil {
+		t.Fatal(err)
+	}
 	t.Log("API-SERVER omitted optional lists: admitted")
 	for _, profile := range []string{"overaggregate", "overnested", "missing", "emptydatasets", "missingdatasets"} {
 		t.Logf("API-SERVER create %s: %v", profile, applyUntil("denied", profile, true))
@@ -148,7 +151,9 @@ func TestAssertsAdmissionPlatformCaps(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, profile := range []string{"overaggregate", "overnested", "emptydatasets", "missingdatasets"} {
-		applyUntil("weakened", profile, false)
+		if err := applyUntil("weakened", profile, false); err != nil {
+			t.Fatal(err)
+		}
 		t.Logf("API-SERVER weakened cap %s: admitted", profile)
 	}
 	if err := e.Apply(ctx, policy); err != nil {
