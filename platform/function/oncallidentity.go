@@ -240,7 +240,7 @@ func onCallConfigurationFor(xr map[string]any, observed map[resource.Name]resour
 		c.Responders = append(c.Responders, stringValue(r, "username", ""))
 	}
 	for key, observedChild := range observed {
-		obj := observedChild
+		var obj resource.ObservedComposed = observedChild //nolint:staticcheck // ST1023: explicit type required by TestProviderFamilyDocumentation AST walker
 		if obj.Resource == nil {
 			return c, fmt.Errorf("OnCall observed child is invalid")
 		}
@@ -557,7 +557,7 @@ func onCallPreserve(j *onCallJournal, observed map[resource.Name]resource.Observ
 	}
 	desired := map[resource.Name]*resource.DesiredComposed{}
 	for key, observedChild := range observed {
-		o := observedChild
+		var o resource.ObservedComposed = observedChild //nolint:staticcheck // ST1023: explicit type required by TestProviderFamilyDocumentation AST walker
 		if o.Resource == nil || !onCallOwned(j, key, o.Resource.UnstructuredContent(), allowed[key]) {
 			return nil, fmt.Errorf("OnCall trusted preservation refused")
 		}
