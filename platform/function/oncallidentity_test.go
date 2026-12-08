@@ -14,7 +14,7 @@ import (
 // A trace observes only preceding desired outputs. Journal writes are persisted
 // separately, so a returned phase cannot become authority in its own invocation.
 func TestOnCallIdentityMigrationTrace(t *testing.T) {
-	for _, mode := range []string{"forward", "committed-opt-out", "closed-admission", "unresolved-absence", "reverse", "cancellation"} {
+	for _, mode := range []string{"forward", "committed-opt-out", "closed-admission", "unresolved-absence", "reverse", "cancellation", "prepared-cancellation"} {
 		t.Run(mode, func(t *testing.T) {
 			xr := onCallTestXR()
 			xr["apiVersion"] = "platform.example.org/v1beta1"
@@ -82,6 +82,11 @@ func TestOnCallIdentityMigrationTrace(t *testing.T) {
 					meta["generation"] = int64(2)
 					cancelled = true
 				}
+				if mode == "prepared-cancellation" && phase == "Prepared" && !cancelled {
+					delete(xr["spec"].(map[string]any), "integrationType")
+					meta["generation"] = int64(2)
+					cancelled = true
+				}
 				if phase == "RetiringRoute" && children["catch-all-route"] == nil && mode == "unresolved-absence" {
 					// Missing composed observation without a resolved named lookup is not absence.
 					delete(observed, "catch-all-route")
@@ -140,7 +145,7 @@ func TestOnCallIdentityMigrationTrace(t *testing.T) {
 						continue
 					}
 					want := "grafana_alerting"
-					if mode == "reverse" || mode == "cancellation" {
+					if mode == "reverse" || mode == "cancellation" || mode == "prepared-cancellation" {
 						want = "inbound_email"
 					}
 					if active == want && (mode != "committed-opt-out" || changed) {

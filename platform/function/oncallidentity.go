@@ -1,9 +1,6 @@
 package main
 
 import (
-	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"regexp"
@@ -20,64 +17,6 @@ const onCallPlanKey = "_onCallPlan"
 const onCallManagedVersion = "oncall.grafana.m.crossplane.io/v1alpha1"
 const onCallObserveVersion = "oncall.grafana.o.crossplane.io/v1alpha1"
 
-// No link, provider status dump, or URL-derived fingerprint is stored here.
-type onCallSelectionConfig struct {
-	Type        string `json:"type"`
-	ChannelMode string `json:"channelMode"`
-	ChannelName string `json:"channelName,omitempty"`
-	ChannelID   string `json:"channelID,omitempty"`
-}
-type onCallBinding struct {
-	ID  string `json:"id,omitempty"`
-	UID string `json:"uid,omitempty"`
-}
-type onCallConfiguration struct {
-	Selection  onCallSelectionConfig    `json:"selection"`
-	Responders []string                 `json:"responders"`
-	ShiftStart string                   `json:"shiftStart"`
-	Bindings   map[string]onCallBinding `json:"bindings"`
-}
-type onCallInventory struct {
-	State              string        `json:"state"`
-	Integration        onCallBinding `json:"integration"`
-	Route              onCallBinding `json:"route"`
-	RetiredTransaction string        `json:"retiredTransaction,omitempty"`
-}
-type onCallTransition struct {
-	FromType                 string              `json:"fromType"`
-	ToType                   string              `json:"toType"`
-	Phase                    string              `json:"phase"`
-	Disposition              string              `json:"disposition"`
-	Generation               string              `json:"generation"`
-	Fingerprint              string              `json:"fingerprint"`
-	Source                   onCallConfiguration `json:"source"`
-	Target                   onCallConfiguration `json:"target"`
-	SourceIncomplete         bool                `json:"sourceIncomplete,omitempty"`
-	SourceIntegrationPlanned bool                `json:"sourceIntegrationPlanned,omitempty"`
-	SourceRoutePlanned       bool                `json:"sourceRoutePlanned,omitempty"`
-	PlannedShared            []string            `json:"plannedShared,omitempty"`
-	PlannedIntegration       bool                `json:"plannedIntegration"`
-	PlannedRoute             bool                `json:"plannedRoute"`
-	KeepType                 string              `json:"keepType,omitempty"`
-	RetireType               string              `json:"retireType,omitempty"`
-}
-type onCallStableEdit struct {
-	Configuration onCallConfiguration `json:"configuration"`
-	Fingerprint   string              `json:"fingerprint"`
-	PlannedUsers  []string            `json:"plannedUsers"`
-}
-type onCallJournal struct {
-	Version             string                     `json:"version"`
-	OwnerUID            string                     `json:"ownerUID"`
-	Name                string                     `json:"name"`
-	Namespace           string                     `json:"namespace"`
-	Stack               string                     `json:"stack"`
-	ActiveType          string                     `json:"activeType"`
-	ActiveConfiguration onCallConfiguration        `json:"activeConfiguration"`
-	Inventory           map[string]onCallInventory `json:"inventory"`
-	Transition          *onCallTransition          `json:"transition,omitempty"`
-	StableEdit          *onCallStableEdit          `json:"stableEdit,omitempty"`
-}
 type onCallTrustedContext struct {
 	Admitted bool
 	Request  *fnv1.RunFunctionRequest
@@ -157,79 +96,10 @@ func onCallSlackKey(t string) resource.Name {
 	return "slack-channel"
 }
 func onCallNames(name, t string) (string, string, string) {
-	if t == "grafana_alerting" {
+	if t == onCallTypeGrafanaAlerting {
 		return name + "-grafana-alerting", name + "-catch-all-route-grafana-alerting", name + " grafana alerting"
 	}
 	return name + "-inbound-email", name + "-catch-all-route", name + " inbound email"
-}
-func onCallDecodeJournal(xr map[string]any) (*onCallJournal, error) {
-	status, _ := xr["status"].(map[string]any)
-	raw, present := status["onCallIdentity"]
-	if !present {
-		return nil, nil
-	}
-	data, err := json.Marshal(raw)
-	if err != nil {
-		return nil, fmt.Errorf("OnCall journal is invalid")
-	}
-	j := &onCallJournal{}
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if decoder.Decode(j) != nil {
-		return nil, fmt.Errorf("OnCall journal is invalid")
-	}
-	meta, _ := xr["metadata"].(map[string]any)
-	if j.Version != "v1" || j.OwnerUID == "" || j.OwnerUID != stringValue(meta, "uid", "") || j.Name != stringValue(meta, "name", "") || j.Namespace != stringValue(meta, "namespace", "") || j.Stack != accessStackReference(xr) || j.Inventory == nil {
-		return nil, fmt.Errorf("OnCall journal ownership or binding mismatch")
-	}
-	if j.ActiveType != "" && j.ActiveType != "inbound_email" && j.ActiveType != "grafana_alerting" {
-		return nil, fmt.Errorf("OnCall journal active type is invalid")
-	}
-	for typ, entry := range j.Inventory {
-		if (typ != "inbound_email" && typ != "grafana_alerting") || (entry.State != "Active" && entry.State != "Retired") {
-			return nil, fmt.Errorf("OnCall journal inventory is invalid")
-		}
-	}
-	if edit := j.StableEdit; edit != nil {
-		if j.Transition != nil || edit.Configuration.Selection.Type != j.ActiveType || edit.Fingerprint != onCallFingerprint(j.ActiveConfiguration, edit.Configuration) {
-			return nil, fmt.Errorf("OnCall stable edit is invalid")
-		}
-	}
-	if tr := j.Transition; tr != nil {
-		switch tr.Phase {
-		case "Building", "Cancelling", "Prepared", "RetiringRoute", "RetiringIntegration":
-		default:
-			return nil, fmt.Errorf("OnCall journal phase is invalid")
-		}
-		if (tr.ToType != "inbound_email" && tr.ToType != "grafana_alerting") || (tr.FromType != "" && tr.FromType != "inbound_email" && tr.FromType != "grafana_alerting") || tr.ToType == tr.FromType || (tr.Disposition != "promotion" && tr.Disposition != "cancellation") || tr.Fingerprint != onCallFingerprint(tr.Source, tr.Target) {
-			return nil, fmt.Errorf("OnCall journal transaction is invalid")
-		}
-		if tr.Phase == "Prepared" || tr.Phase == "RetiringRoute" || tr.Phase == "RetiringIntegration" {
-			keep, lose := tr.ToType, tr.FromType
-			if tr.Disposition == "cancellation" {
-				keep, lose = tr.FromType, tr.ToType
-			}
-			if tr.KeepType != keep || tr.RetireType != lose || keep == "" {
-				return nil, fmt.Errorf("OnCall retirement authority is invalid")
-			}
-		}
-	}
-	return j, nil
-}
-func onCallCopyConfiguration(c onCallConfiguration) onCallConfiguration {
-	result := c
-	result.Responders = append([]string(nil), c.Responders...)
-	result.Bindings = map[string]onCallBinding{}
-	for key, b := range c.Bindings {
-		result.Bindings[key] = b
-	}
-	return result
-}
-
-func onCallFingerprint(source, target onCallConfiguration) string {
-	data, _ := json.Marshal([]onCallConfiguration{source, target})
-	sum := sha256.Sum256(data)
-	return hex.EncodeToString(sum[:])
 }
 func onCallConfigurationFor(xr map[string]any, observed map[resource.Name]resource.ObservedComposed, s onCallSelectionConfig) (onCallConfiguration, error) {
 	spec, _ := xr["spec"].(map[string]any)
@@ -511,8 +381,7 @@ func onCallApplyStableEdit(j *onCallJournal, observed map[resource.Name]resource
 	}
 	j.StableEdit.Fingerprint = onCallFingerprint(j.ActiveConfiguration, j.StableEdit.Configuration)
 	if complete {
-		j.ActiveConfiguration = j.StableEdit.Configuration
-		j.StableEdit = nil
+		onCallCommitStableEdit(j)
 		updated, e := onCallRenderConfiguration(j, j.ActiveConfiguration)
 		if e != nil {
 			return nil, e
@@ -716,12 +585,8 @@ func renderOnCallIdentity(xr map[string]any, observed map[resource.Name]resource
 		}
 		target := onCallCopyConfiguration(c)
 		target.Selection = selection
-		j.Transition = &onCallTransition{FromType: j.ActiveType, ToType: selection.Type, Phase: "Building", Disposition: "promotion", Generation: fmt.Sprint(meta["generation"]), Source: c, Target: target, PlannedIntegration: true}
-		if j.ActiveType == selection.Type {
-			// No identity replacement is needed for a same-type Slack opt-in.
+		if onCallBeginBootstrap(j, c, target, fmt.Sprint(meta["generation"])) {
 			// Persist configuration first, retaining the applied predecessor this turn.
-			j.ActiveConfiguration = target
-			j.Transition = nil
 			config[onCallPlanKey] = onCallPlan{Journal: j}
 			return onCallRenderConfiguration(j, c)
 		}
@@ -736,7 +601,6 @@ func renderOnCallIdentity(xr map[string]any, observed map[resource.Name]resource
 				}
 			}
 		}
-		j.Transition.Fingerprint = onCallFingerprint(c, target)
 		config[onCallPlanKey] = onCallPlan{Journal: j}
 		if j.ActiveType == "" {
 			return map[resource.Name]*resource.DesiredComposed{}, nil
@@ -761,18 +625,11 @@ func renderOnCallIdentity(xr map[string]any, observed map[resource.Name]resource
 				if e != nil {
 					return nil, e
 				}
-				// Persist the lookup plan separately from active authority. Issuing
-				// missing User children must not shrink the existing shared graph.
-				updated.Bindings = onCallCopyConfiguration(old).Bindings
-				if updated.Selection != old.Selection {
-					delete(updated.Bindings, string(onCallSlackKey(j.ActiveType)))
-				}
-				edit := &onCallStableEdit{Configuration: updated}
+				plannedUsers := make([]string, 0, len(updated.Responders))
 				for _, username := range updated.Responders {
-					edit.PlannedUsers = append(edit.PlannedUsers, "responder-"+stableResourceSuffix(username))
+					plannedUsers = append(plannedUsers, "responder-"+stableResourceSuffix(username))
 				}
-				edit.Fingerprint = onCallFingerprint(old, updated)
-				j.StableEdit = edit
+				onCallBeginStableEdit(j, updated, plannedUsers)
 				config[onCallPlanKey] = plan
 				return onCallRenderConfiguration(j, old)
 			}
@@ -828,54 +685,32 @@ func renderOnCallIdentity(xr map[string]any, observed map[resource.Name]resource
 			return desired, nil
 		}
 		c := j.ActiveConfiguration
-		target := onCallCopyConfiguration(c)
-		target.Selection = selection
-		if entry, exists := j.Inventory[selection.Type]; exists {
-			entry.State = "Active"
-			entry.Integration.UID = ""
-			entry.Route.UID = ""
-			j.Inventory[selection.Type] = entry
-		}
 		meta, _ := xr["metadata"].(map[string]any)
-		j.Transition = &onCallTransition{FromType: j.ActiveType, ToType: selection.Type, Phase: "Building", Disposition: "promotion", Generation: fmt.Sprint(meta["generation"]), Source: c, Target: target, PlannedIntegration: true}
-		j.Transition.Fingerprint = onCallFingerprint(c, target)
+		onCallBeginMigration(j, selection, fmt.Sprint(meta["generation"]))
 		config[onCallPlanKey] = plan
 		return onCallRenderConfiguration(j, c)
 	}
 	tr := j.Transition
 	observedPhase := tr.Phase
-	committed := observedPhase == "RetiringRoute" || observedPhase == "RetiringIntegration"
+	committed := onCallTransitionCommitted(observedPhase)
 	if !committed && selectionErr != nil {
 		return nil, selectionErr
 	}
-	if !committed && tr.Disposition == "promotion" && selection.Type != tr.ToType {
-		if tr.FromType == "" {
-			// Establish inbound-email before retiring any potentially issued fresh
-			// Grafana Alerting child. Persist this new plan without issuing it yet.
-			if selection.Type == tr.ToType {
-				return nil, fmt.Errorf("OnCall fresh configuration edit is pending")
-			}
-			old := onCallCopyConfiguration(tr.Target)
-			replacement := onCallCopyConfiguration(old)
-			replacement.Selection = selection
-			oldDesired, e := onCallRenderConfiguration(j, old)
-			if e != nil {
-				return nil, e
-			}
-			oldIK, oldRK := onCallKeys(tr.ToType)
-			if !tr.PlannedIntegration {
-				delete(oldDesired, oldIK)
-			}
-			if !tr.PlannedRoute {
-				delete(oldDesired, oldRK)
-			}
-			j.Transition = &onCallTransition{FromType: tr.ToType, ToType: selection.Type, Phase: "Building", Disposition: "promotion", Generation: tr.Generation, Source: old, Target: replacement, SourceIncomplete: true, SourceIntegrationPlanned: tr.PlannedIntegration, SourceRoutePlanned: tr.PlannedRoute, PlannedIntegration: true, PlannedShared: tr.PlannedShared}
-			j.Transition.Fingerprint = onCallFingerprint(old, replacement)
-			config[onCallPlanKey] = onCallPlan{Journal: j}
-			return oldDesired, nil
+	if onCallEvaluatePreCommitOptOut(j, observedPhase, selection) {
+		replaced := j.Transition
+		oldDesired, e := onCallRenderConfiguration(j, replaced.Source)
+		if e != nil {
+			return nil, e
 		}
-		tr.Disposition = "cancellation"
-		tr.Phase = "Cancelling"
+		oldIK, oldRK := onCallKeys(replaced.FromType)
+		if !replaced.SourceIntegrationPlanned {
+			delete(oldDesired, oldIK)
+		}
+		if !replaced.SourceRoutePlanned {
+			delete(oldDesired, oldRK)
+		}
+		config[onCallPlanKey] = onCallPlan{Journal: j}
+		return oldDesired, nil
 	}
 	// Reconstruct source and target with their own inventoried identities.
 	source := map[resource.Name]*resource.DesiredComposed{}
@@ -975,73 +810,53 @@ func renderOnCallIdentity(xr map[string]any, observed map[resource.Name]resource
 		}
 		desired[rk] = target[rk]
 	}
-	if observedPhase == "Building" && tr.Phase == "Building" {
-		if j.Inventory[tr.ToType].Integration.ID != "" && !tr.PlannedRoute && (tr.Target.Selection.ChannelMode != "reference" || tr.Target.Selection.ChannelID != "") {
-			tr.PlannedRoute = true
-		} else if tr.PlannedRoute && onCallBarrier(j, tr.Target, observed) {
-			if tr.FromType == "" {
-				j.ActiveType = tr.ToType
-				j.ActiveConfiguration = tr.Target
-				j.Transition = nil
-				plan.CurrentRequest = onCallCurrentSelection(xr, j.ActiveConfiguration)
-			} else {
-				tr.Phase = "Prepared"
-				tr.KeepType = tr.ToType
-				tr.RetireType = tr.FromType
-			}
-		}
+	keepConfig := onCallTransitionKeepConfig(tr)
+	ev := onCallTransitionEvidence{
+		ObservedPhase:       observedPhase,
+		TargetIntegrationID: j.Inventory[tr.ToType].Integration.ID,
+		TargetSlackReady:    tr.Target.Selection.ChannelMode != "reference" || tr.Target.Selection.ChannelID != "",
 	}
-	if observedPhase == "Cancelling" && tr.Disposition == "cancellation" && onCallBarrier(j, tr.Source, observed) {
-		tr.Phase = "Prepared"
-		tr.KeepType = tr.FromType
-		tr.RetireType = tr.ToType
+	if observedPhase == onCallPhaseBuilding && tr.Phase == onCallPhaseBuilding && tr.PlannedRoute {
+		ev.TargetBarrierReady = onCallBarrier(j, tr.Target, observed)
 	}
-	keepConfig := tr.Target
-	if tr.Disposition == "cancellation" {
-		keepConfig = tr.Source
+	if observedPhase == onCallPhaseCancelling && tr.Disposition == onCallDispositionCancellation {
+		ev.SourceBarrierReady = onCallBarrier(j, tr.Source, observed)
 	}
-	if observedPhase == "Prepared" {
-		if !onCallBarrier(j, keepConfig, observed) {
-			return nil, fmt.Errorf("OnCall keep pair is not current; preserving migration")
-		}
-		tr.Phase = "RetiringRoute"
+	if (observedPhase == onCallPhasePrepared && tr.Phase == onCallPhasePrepared) || committed {
+		ev.KeepBarrierReady = onCallBarrier(j, keepConfig, observed)
 	}
-	if committed {
-		if !onCallBarrier(j, keepConfig, observed) {
-			return nil, fmt.Errorf("OnCall committed keep pair is not current; preserving migration")
-		}
-		li, lr := onCallKeys(tr.RetireType)
-		delete(desired, lr)
-		plan.Prune = append(plan.Prune, lr)
+	if committed && ev.KeepBarrierReady {
 		routeAbsent, e := onCallNamedAbsent(ctx, j, tr.RetireType, true, observed)
 		if e != nil {
 			return nil, e
 		}
-		if observedPhase == "RetiringRoute" && routeAbsent {
-			tr.Phase = "RetiringIntegration"
-		}
-		if observedPhase == "RetiringIntegration" {
-			delete(desired, li)
-			plan.Prune = append(plan.Prune, li)
+		ev.RouteAbsent = routeAbsent
+		if observedPhase == onCallPhaseRetiringIntegration {
 			integrationAbsent, e := onCallNamedAbsent(ctx, j, tr.RetireType, false, observed)
 			if e != nil {
 				return nil, e
 			}
-			if routeAbsent && integrationAbsent {
-				entry := j.Inventory[tr.RetireType]
-				entry.State = "Retired"
-				entry.RetiredTransaction = tr.Fingerprint
-				j.Inventory[tr.RetireType] = entry
-				delete(desired, onCallSlackKey(tr.RetireType))
-				plan.Prune = append(plan.Prune, onCallSlackKey(tr.RetireType))
-				j.ActiveType = tr.KeepType
-				j.ActiveConfiguration = keepConfig
-				j.Transition = nil
-			}
+			ev.IntegrationAbsent = integrationAbsent
 		}
 	}
-	if j.Transition != nil {
-		j.Transition.Fingerprint = onCallFingerprint(j.Transition.Source, j.Transition.Target)
+	outcome, err := onCallAdvanceTransition(j, ev)
+	if err != nil {
+		return nil, err
+	}
+	if outcome.PruneRetireRoute || outcome.PruneRetireIntegration || outcome.PruneRetireSlack {
+		li, lr := onCallKeys(outcome.RetireType)
+		if outcome.PruneRetireRoute {
+			delete(desired, lr)
+			plan.Prune = append(plan.Prune, lr)
+		}
+		if outcome.PruneRetireIntegration {
+			delete(desired, li)
+			plan.Prune = append(plan.Prune, li)
+		}
+		if outcome.PruneRetireSlack {
+			delete(desired, onCallSlackKey(outcome.RetireType))
+			plan.Prune = append(plan.Prune, onCallSlackKey(outcome.RetireType))
+		}
 	}
 	plan.CurrentRequest = j.Transition == nil && onCallCurrentSelection(xr, j.ActiveConfiguration)
 	if keepConfig.Selection.ChannelMode != "none" {

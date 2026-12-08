@@ -6,6 +6,9 @@ export ENVTEST_KUBERNETES_VERSION := "1.37.0"
 # renovate: datasource=github-releases depName=golangci/golangci-lint
 golangci_lint_version := "2.15.0"
 
+# renovate: datasource=npm depName=@informalsystems/quint
+quint_version := "0.35.0"
+
 # show the task surface
 default:
     @just --list
@@ -95,6 +98,27 @@ test filter="":
 [group('check')]
 public-release-scan:
     ./scripts/public-release-scan.sh
+
+# typecheck, simulate invariants, and run scenario tests for the OnCall migration-journal Quint model
+[group('check')]
+[no-exit-message]
+spec-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    spec="platform/function/oncallidentity_journal.qnt"
+    run_quint() {
+      "$1" run "$spec" --backend=typescript --main=oncallidentity_journal --invariant=safetyInvariants --max-samples=250 --max-steps=25 --seed=0x20260380 --verbosity=1
+      "$1" test "$spec" --backend=typescript --main=oncallidentity_journal --seed=0x20260380 --verbosity=1
+    }
+    if command -v quint >/dev/null 2>&1 && [[ "$(quint --version)" == "{{ quint_version }}" ]]; then
+      run_quint quint
+    else
+      command -v npx >/dev/null 2>&1 || { echo "quint {{ quint_version }} or npx is required for spec-check" >&2; exit 1; }
+      npx --yes --package="@informalsystems/quint@{{ quint_version }}" -- bash -euo pipefail -c '
+        quint run "$1" --backend=typescript --main=oncallidentity_journal --invariant=safetyInvariants --max-samples=250 --max-steps=25 --seed=0x20260380 --verbosity=1
+        quint test "$1" --backend=typescript --main=oncallidentity_journal --seed=0x20260380 --verbosity=1
+      ' -- "$spec"
+    fi
 
 # THE GATE — exactly what CI runs; byte-for-byte the same script, zero drift
 [group('check')]
