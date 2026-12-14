@@ -1,5 +1,5 @@
 ---
-title: grafana-cloud-vending-machine: declarative Grafana Cloud stack vending
+title: "grafana-cloud-vending-machine: declarative Grafana Cloud stack vending"
 description: A portable reference architecture that vends Grafana Cloud stacks through a declarative Kubernetes API, using Argo CD, Crossplane, and External Secrets Operator.
 image: assets/social-card.png
 ---
