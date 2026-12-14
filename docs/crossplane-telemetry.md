@@ -36,7 +36,7 @@ For an activated kind, the difference between `crossplane_managed_resource_exist
 ## The provider starts state metrics
 
 The installed provider package is Grafana Crossplane provider `v2.14.0`, pinned by digest in
-[`platform/provider/provider-grafana.yaml`](../platform/provider/provider-grafana.yaml). In the
+[`platform/provider/provider-grafana.yaml`](https://github.com/rknightion/grafana-cloud-vending-machine/blob/main/platform/provider/provider-grafana.yaml). In the
 `v2.14.0` source, [`cmd/provider/main.go`](https://github.com/grafana/crossplane-provider-grafana/blob/v2.14.0/cmd/provider/main.go)
 creates both `managed.NewMRMetricRecorder()` and `statemetrics.NewMRStateMetrics()`, registers both
 with the controller-runtime metrics registry, and passes both through `MetricOptions`. A generated
@@ -52,7 +52,7 @@ this repository does not contact a live provider or cluster to exercise it.
 ## Provider scrape path
 
 The Crossplane Helm chart is pinned to `2.3.4` in
-[`deploy/argocd/crossplane.yaml`](../deploy/argocd/crossplane.yaml). Its `metrics.enabled: true`
+[`deploy/argocd/crossplane.yaml`](https://github.com/rknightion/grafana-cloud-vending-machine/blob/main/deploy/argocd/crossplane.yaml). Its `metrics.enabled: true`
 value adds `/metrics`, port `8080`, and `prometheus.io/*` scrape annotations to the Crossplane and
 RBAC Manager pods, and exposes container port `8080` on those two pods. It does not modify the
 provider package DeploymentRuntimeConfig or discover the provider pod.
@@ -61,7 +61,7 @@ The provider has its own controller-runtime metrics server. The provider source 
 manager's metrics options at their defaults; its pinned controller-runtime dependency
 ([`pkg/metrics/server/server.go`](https://github.com/kubernetes-sigs/controller-runtime/blob/v0.22.0/pkg/metrics/server/server.go))
 defaults that server to HTTP `:8080` with the `/metrics` endpoint. The optional
-[`deploy/monitoring`](../deploy/monitoring/) Kustomize overlay patches the provider
+[`deploy/monitoring`](https://github.com/rknightion/grafana-cloud-vending-machine/tree/main/deploy/monitoring) Kustomize overlay patches the provider
 `DeploymentRuntimeConfig` with these pod annotations:
 
 ```yaml

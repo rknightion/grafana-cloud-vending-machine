@@ -11,7 +11,7 @@ shape below is an illustrative adapter contract. This repository does not
 install that CRD, watch its cluster, or run the adapter.
 
 The request contract is the `GrafanaCloudStackRequest` XRD in
-[`platform/apis/stack-v1beta1.yaml`](../platform/apis/stack-v1beta1.yaml). It
+[`platform/apis/stack-v1beta1.yaml`](https://github.com/rknightion/grafana-cloud-vending-machine/blob/main/platform/apis/stack-v1beta1.yaml). It
 requires `spec.displayName`, `spec.slug`, `spec.region`, `spec.usage`, and
 `spec.organization`. The XRD also requires `metadata.name == spec.slug`, and
 keeps `slug`, `usage`, `organization`, and `profile` immutable after creation.
@@ -28,11 +28,11 @@ is:
 4. A person reviews and merges the pull request.
 5. The repository's Argo CD ApplicationSet applies the merged directory. Its
    only input is the top-level `enabled/*` Git generator path, as shown in
-   [`deploy/argocd/requests-applicationset.yaml`](../deploy/argocd/requests-applicationset.yaml).
+   [`deploy/argocd/requests-applicationset.yaml`](https://github.com/rknightion/grafana-cloud-vending-machine/blob/main/deploy/argocd/requests-applicationset.yaml).
 
 There is no external-project controller, generator, webhook, or second watch
 path in this repository. The catalog example in
-[`examples/catalog/external-project/`](../examples/catalog/external-project/)
+[`examples/catalog/external-project/`](https://github.com/rknightion/grafana-cloud-vending-machine/tree/main/examples/catalog/external-project)
 is outside `enabled/` and is inert.
 
 ### Alternatives considered
