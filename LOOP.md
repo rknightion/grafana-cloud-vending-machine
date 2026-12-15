@@ -15,12 +15,7 @@ issue, pull request or doc. The tracker working model is `~/repos/agent-docs/doc
 
 ## Queue
 
-- The queue is open issues labelled `ready` (`gh issue list --state open --label ready`).
-- A charter selects among ready issues by kind, area, repo-local labels and priority (`p1` to `p3`).
-  Never queue a `needs-owner` or
-  `needs-triage` issue, or the Dependency Dashboard.
-- Only the root writes issues and labels, using `gh`. A lane returns the status and
-  the AC ticks it wants.
+- Exclude the Dependency Dashboard.
 - A queue row names the issue as `#N`. A legacy board id (`GCV-0075`) resolves with `just issue <ID>`;
   `.github/tracker/id-map.json` is the map.
 
@@ -84,12 +79,6 @@ Docker gates (`just check` / `scripts/validate.sh`, `just test` `-race` with env
 builds) to hosted CI's `ci-success` on the pull request. Before pushing, run changed-file formatting
 only (`gofmt -s -w <files>`, plus `just --fmt` if `justfile` changed), with no tests, no compiles, no
 `go vet` or typecheck, no full-repo lint, and no local-load or concurrency caps.
-Arm auto-merge once the head is clear and move on; wait for CI only when the next step needs the
-result (a red proof, an open stacked base, a repair log, a deploy proof). Red proof: push the red
-commit as a scratch draft PR on `<lane branch>-red-never-merge` titled `[never merge]`, open the
-real PR ready with `--no-auto`, arm it once the red run fails for the right reason, then close the
-scratch PR and delete its branch; a local test run is not a red proof. Before each landing read
-`main`'s latest `ci-success` state once, without waiting, and land only a fix while it is red; never
-wait for `main`'s merge run. Re-sync per run.md, plus when a merged PR changed a wiring-pass file
+Follow the common landing rules. On red `ci-success`, land only a fix. Re-sync per run.md, plus when a merged PR changed a wiring-pass file
 under Mutexes or the provider pin digest. At stop, check `ci-required` once on final `main`. A lane needing another
 lane's file returns the exact edit; a lane that finds `main` red stops.
