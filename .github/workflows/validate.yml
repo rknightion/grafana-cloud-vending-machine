@@ -132,7 +132,7 @@ jobs:
       contents: read
       security-events: write
       actions: read
-    uses: rknightion/.github/.github/workflows/zizmor.yml@764a06c77ead4f5662e078952363377fe33f2746 # v1.50.5
+    uses: rknightion/.github/.github/workflows/zizmor.yml@89e9fb65bcda119fa5bcf905de38dd7623e7fed6 # v1.50.6
     with:
       enforce: true
 
@@ -142,7 +142,7 @@ jobs:
     if: github.event_name == 'pull_request'
     permissions:
       contents: read
-    uses: rknightion/.github/.github/workflows/privacy-sweep.yml@764a06c77ead4f5662e078952363377fe33f2746 # v1.50.5
+    uses: rknightion/.github/.github/workflows/privacy-sweep.yml@89e9fb65bcda119fa5bcf905de38dd7623e7fed6 # v1.50.6
 
   # Single aggregator the branch ruleset gates. Keeping the ruleset pinned to one
   # check means the job list above can change without touching branch protection.
