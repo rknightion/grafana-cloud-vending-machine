@@ -115,18 +115,17 @@ refused at admission names the exact rule that refused it.
 
 ## Migrating to 1.0
 
-This section compares the explicit pre-breaking checkout baseline
-`85c4344a5146eea98b4bfa9fb1c110858cd1f152` with the 1.0 candidate's
-`platform/apis/` schemas. That baseline is an unreleased 0.x checkout, not a
-`v0.1.0` tag or a published release: neither exists. The parent of the first
-breaking commit already contains the multi-organization schema seam, so this
-comparison deliberately includes it rather than treating that seam as a
+This historical section compares the pre-breaking 0.x checkout baseline
+`85c4344a5146eea98b4bfa9fb1c110858cd1f152` with the 1.0 `platform/apis/` schemas.
+That baseline is an earlier 0.x checkout, not a `v0.1.0` tag: the parent of the
+first breaking commit already contained the multi-organization schema seam, so
+this comparison deliberately includes it rather than treating that seam as a
 compatible starting point.
 
-The 1.0 candidate remains held by owner decision. The original admission defects
-are historical: the agent-observability `collectionRefs` set-list items now
-have the required atomic map declaration, and every XRD installs into the pinned
-real API-server harness.
+The original admission defects from the 1.0 release cycle were repaired before
+release: the agent-observability `collectionRefs` set-list items have the
+required atomic map declaration, and every XRD installs into the pinned real
+API-server harness.
 
 The explicit-null boundary is measured separately. Under the shipped
 `nullable: true` schema, Kubernetes persists `spec.scim: null` with the key
@@ -135,11 +134,6 @@ it. The renderer sees the persisted key, refuses the request and emits no
 children. Omitted `scim` stays absent. This reconcile-time fail-closed boundary
 was accepted by the owner on 2026-09-08; it is not an unresolved schema repair
 or supported SCIM configuration.
-
-The owner holds 1.0 until GCV-0061 lands. Release-please PR #32 remains the
-release candidate; feature delivery does not itself authorize merging that PR,
-creating a release, or creating a Git tag. The steps below describe migration
-to the unreleased current API.
 
 The guide uses these outcomes precisely:
 

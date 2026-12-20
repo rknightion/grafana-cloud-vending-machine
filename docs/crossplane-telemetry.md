@@ -35,14 +35,14 @@ For an activated kind, the difference between `crossplane_managed_resource_exist
 
 ## The provider starts state metrics
 
-The installed provider package is Grafana Crossplane provider `v2.14.0`, pinned by digest in
+The installed provider package is Grafana Crossplane provider `v2.15.0`, pinned by digest in
 [`platform/provider/provider-grafana.yaml`](https://github.com/rknightion/grafana-cloud-vending-machine/blob/main/platform/provider/provider-grafana.yaml). In the
-`v2.14.0` source, [`cmd/provider/main.go`](https://github.com/grafana/crossplane-provider-grafana/blob/v2.14.0/cmd/provider/main.go)
+`v2.15.0` source, [`cmd/provider/main.go`](https://github.com/grafana/crossplane-provider-grafana/blob/v2.15.0/cmd/provider/main.go)
 creates both `managed.NewMRMetricRecorder()` and `statemetrics.NewMRStateMetrics()`, registers both
 with the controller-runtime metrics registry, and passes both through `MetricOptions`. A generated
 managed controller then creates `statemetrics.NewMRStateRecorder(...)` and adds it to the manager
 when those options are present. The source path is visible, for example, in
-[`accesspolicyrotatingtoken/zz_controller.go`](https://github.com/grafana/crossplane-provider-grafana/blob/v2.14.0/internal/controller/namespaced/cloud/accesspolicyrotatingtoken/zz_controller.go#L75-L80).
+[`accesspolicyrotatingtoken/zz_controller.go`](https://github.com/grafana/crossplane-provider-grafana/blob/v2.15.0/internal/controller/namespaced/cloud/accesspolicyrotatingtoken/zz_controller.go#L75-L80).
 
 Therefore the three state-recorder families are part of the provider's native path for activated
 managed-resource kinds. SafeStart still controls when each activated controller is registered, so a
@@ -59,7 +59,7 @@ provider package DeploymentRuntimeConfig or discover the provider pod.
 
 The provider has its own controller-runtime metrics server. The provider source leaves the
 manager's metrics options at their defaults; its pinned controller-runtime dependency
-([`pkg/metrics/server/server.go`](https://github.com/kubernetes-sigs/controller-runtime/blob/v0.22.0/pkg/metrics/server/server.go))
+([`pkg/metrics/server/server.go`](https://github.com/kubernetes-sigs/controller-runtime/blob/v0.23.3/pkg/metrics/server/server.go))
 defaults that server to HTTP `:8080` with the `/metrics` endpoint. The optional
 [`deploy/monitoring`](https://github.com/rknightion/grafana-cloud-vending-machine/tree/main/deploy/monitoring) Kustomize overlay patches the provider
 `DeploymentRuntimeConfig` with these pod annotations:

@@ -12,7 +12,7 @@ The Grafana provider manifest (`platform/provider/provider-grafana.yaml`):
 - Pins an immutable OCI digest, carried identically in spec.package and in the verification job's argv.
 - Verifies Grafana's keyless signature against the exact publishing workflow identity, using a
   PreSync Argo CD hook Job running Cosign 3.1.2 at an immutable digest. The identity is scoped to
-  `refs/tags/v2.14.0`, and the package reference also pins the verified artifact digest.
+  `refs/tags/v2.15.0`, and the package reference also pins the verified artifact digest.
 - Runs the provider with `--safe-start`.
 - Activates only the managed-resource kinds used by this reference, through a
   `ManagedResourceActivationPolicy`.
