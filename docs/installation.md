@@ -5,7 +5,7 @@ description: Bootstrapping Crossplane, External Secrets Operator, and the platfo
 
 # Installation
 
-The 1.0 candidate remains held by owner decision. The admission repairs and real API-server gate are implemented; the [migration guide](migration-1.0.md) distinguishes the repaired defects from the continuing release hold. These instructions describe the unreleased reference.
+See [Migration and adoption](migration-1.0.md) for breaking schema changes across major releases and the supported adoption and cluster-handover procedures.
 
 This page covers bootstrapping the platform itself. Once it is installed and healthy, vending a
 stack is the copy-edit-review-commit path in [Getting started](getting-started.md).
@@ -89,7 +89,7 @@ The supplied install manifest's verification Job is named `verify-function-grafa
 
 Pushes to `main` run release-please. Use Conventional Commits: `feat:` creates a minor release;
 `fix:` and `perf:` create patch releases; a `!` marker or `BREAKING CHANGE:` footer records a
-breaking change. The manifest starts at `0.1.0`; a pre-1.0 breaking change advances to `1.0.0`.
+breaking change.
 
 Release automation mints a short-lived, repository-scoped broker token. It never needs a
 long-lived personal token. Broker or OpenBao reachability and unseal state are infrastructure
