@@ -1,5 +1,10 @@
 # Grafana Cloud vending machine with Crossplane
 
+[![Docs](https://img.shields.io/badge/docs-m7kni.io-003f40)](https://m7kni.io/grafana-cloud-vending-machine/)
+[![Release](https://img.shields.io/github/v/release/rknightion/grafana-cloud-vending-machine)](https://github.com/rknightion/grafana-cloud-vending-machine/releases/latest)
+[![Validate](https://github.com/rknightion/grafana-cloud-vending-machine/actions/workflows/validate.yml/badge.svg)](https://github.com/rknightion/grafana-cloud-vending-machine/actions/workflows/validate.yml)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+
 This repository is a portable reference architecture for vending Grafana Cloud stacks through a
 small, declarative Kubernetes API. Argo CD owns the objects in Git, Crossplane renders and
 reconciles Grafana Cloud resources, and External Secrets Operator (ESO) moves credentials between
@@ -17,13 +22,47 @@ until a user copies an inert catalog example, edits it, reviews the render, and 
 > controls in the XRDs, Compositions, examples, Argo CD health configuration, and requests before
 > adopting this API.
 
+## Architecture
+
+![Control-plane ownership across Git and Argo CD, Kubernetes and Crossplane, External Secrets Operator, and Grafana Cloud](docs/diagrams/exports/crossplane-control-plane.png)
+
+Argo CD syncs platform definitions and enabled requests from `enabled/*`. Crossplane invokes the
+signed Go composition function (`function-grafana-vending`) to emit a desired set of managed
+resources, which the namespaced Grafana Crossplane provider reconciles against Grafana Cloud while
+ESO exchanges bootstrap and per-stack rotating credentials with an external secret store. See
+[Architecture](docs/architecture.md) and the full set of
+[diagram assets](docs/diagrams/exports/index.html) for reconciliation cycles, credential flow, and
+ownership boundaries.
+
+## Key capabilities
+
+| Area | What it provides |
+| --- | --- |
+| Multi-organisation self-service | One installation serves multiple registered Grafana Cloud organisations with immutable organisation, region, and usage selection |
+| Rotating credentials and ESO | Automatic administrator and telemetry token rotation with `ExternalSecret` input and structured per-stack `PushSecret` output |
+| Retain-by-default lifecycle | External stacks default to `Retain` with deletion protection; `Delete` requires explicit platform authorisation and staged removal |
+| Baseline and opt-in modules | Starter folders and dashboards, OAuth/SAML SSO, teams, custom roles, content ACLs, reports, plugins, incident relays, and explicit product modules |
+| Safe public reference | Zero credentials, zero source-environment identity, and inert examples under `examples/catalog/` (`enabled/` starts empty) |
+
 ## Quickstart
 
-The next release is a breaking one. `GrafanaProvisioningRepository` requests written against 1.x must be restructured; see [Migrating to 2.0](docs/migration-1.0.md#migrating-to-20). No other request kind changes.
+Upgrading from 1.x: `GrafanaProvisioningRepository` requests written against 1.x must be restructured; see [Migrating to 2.0](docs/migration-1.0.md#migrating-to-20). No other request kind changes.
 
 Read [Getting started](docs/getting-started.md) for prerequisites and the copy-edit-review-commit
 path to a first request. Use [Installation](docs/installation.md) first when the controllers,
 provider, secret store, and organization `ProviderConfig` objects are not already healthy.
+
+```sh
+# 1. Copy an inert catalog example into enabled/ (in your private GitOps repository)
+cp -R examples/catalog/minimal enabled/my-stack
+
+# 2. Replace platform.example.org, metadata.name, spec.slug, spec.organization, and spec.region,
+#    then review the rendered request against your cluster before committing
+kubectl apply --dry-run=server -k enabled/my-stack
+
+# 3. Commit enabled/my-stack for Argo CD to sync, or apply directly for a disposable evaluation
+kubectl apply -k enabled/my-stack
+```
 
 `Retain` protects external objects, not MR-owned in-cluster connection Secrets. Kubernetes garbage
 collection removes those Secrets when their managed-resource owners are removed. Before authorizing
@@ -31,6 +70,8 @@ any MR removal, operators must prove required Secret retention and consumer hand
 [the pinned-runtime explanation and removal-approval checklist](docs/secrets.md#connection-secret-lifetime-and-removal-approval).
 
 ## Documentation map
+
+Browse the hosted site at [m7kni.io/grafana-cloud-vending-machine](https://m7kni.io/grafana-cloud-vending-machine/) or read the source pages directly:
 
 | Page | Covers |
 | --- | --- |
