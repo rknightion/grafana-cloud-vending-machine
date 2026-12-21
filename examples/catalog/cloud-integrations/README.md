@@ -6,7 +6,7 @@ This inert catalog base installs integrations and account configuration selected
 
 - Replace `platform.example.org` and every `replacewithunique09` occurrence. `metadata.name` must equal `spec.stackRef.name` so this composite is the sole owner of the stack integration set.
 - Select a profile approved for the referenced stack. Profiles hold cloud account configuration and credential references; requests do not accept cloud roles, client secrets, or credential values.
-- Replace service names, metrics, endpoint URL, and Secret reference with reviewed values. The Secret reference names a pre-existing local Secret and never puts its value in this request.
+- Replace service names, metrics, endpoint URL, and Secret reference with reviewed values. The Secret reference names a pre-existing local Secret and never puts its value in this request. The platform must list that Secret and the endpoint host in [`approvedCredentials`](../../../docs/configuration.md#approved-request-credentials).
 
 ## Budget and ownership
 

@@ -16,7 +16,7 @@ type datasourceAccessTeam struct {
 	rules []string
 }
 
-func renderDatasourceAccess(xr map[string]any, _ map[resource.Name]resource.ObservedComposed, _ map[string]any) (map[resource.Name]*resource.DesiredComposed, error) {
+func renderDatasourceAccess(xr map[string]any, _ map[resource.Name]resource.ObservedComposed, config map[string]any) (map[resource.Name]*resource.DesiredComposed, error) {
 	metadata, _ := xr["metadata"].(map[string]any)
 	spec, _ := xr["spec"].(map[string]any)
 	name, _ := metadata["name"].(string)
@@ -50,6 +50,15 @@ func renderDatasourceAccess(xr map[string]any, _ map[resource.Name]resource.Obse
 		"basicAuthEnabled": true,
 	}
 	if connection, ok := datasource["connection"].(map[string]any); ok {
+		for _, field := range []string{"httpHeadersSecretRef", "secureJsonDataEncodedSecretRef"} {
+			if _, requested := connection[field]; !requested {
+				continue
+			}
+			secretRef, _ := connection[field].(map[string]any)
+			if err := requireApprovedCredential(config, namespace, stringValue(secretRef, "name", ""), stringValue(connection, "url", "")); err != nil {
+				return nil, errors.Wrapf(err, "datasource connection %s", field)
+			}
+		}
 		copyDatasourceAccessOptionalFields(datasourceParameters, connection,
 			"accessMode",
 			"basicAuthUsername",

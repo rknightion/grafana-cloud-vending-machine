@@ -145,6 +145,7 @@ spec:
                             maxLength: 255
                           secretRef:
                             type: object
+                            description: Local Secret listed in the platform's approvedCredentials for this endpoint host.
                             required: [name, key]
                             properties:
                               name:
@@ -189,6 +190,9 @@ spec:
               providerConfigName: grafana-cloud-org-example-primary
               allowedRegions: [prod-us-central-0, prod-eu-west-0]
               allowedUsages: [development, production]
+          # Reviewed Secrets that requests may reference, each bound to a namespace
+          # and to the exact endpoint hosts that may receive it.
+          approvedCredentials: []
           cloudIntegrationProfiles:
             - name: development-standard
               usage: development

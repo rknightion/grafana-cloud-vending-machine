@@ -583,6 +583,10 @@ Viewer, Editor, and Admin roles are unchanged, and custom roles explicitly keep
 - `GrafanaDatasourceAccess.metadata.name` must equal `spec.datasource.uid`; its datasource UID and
   stack reference are immutable. This gives one namespace-local owner for the datasource access
   set.
+- `GrafanaCloudIntegrations` scrape jobs, `GrafanaDatasourceAccess` connections and
+  `GrafanaAssistantGovernance` MCP servers can reference a Secret only when the platform's
+  `approvedCredentials` lists it for the request namespace and endpoint host. The renderer enforces
+  this during reconciliation, so a refusal appears on the composite and not at admission.
 - `GrafanaProvisioningRepository` rejects a `dashboard` field. A Git-provisioned subtree and a
   classic Crossplane Dashboard must never claim the same content route.
 - `GrafanaProvisioningConnection` rejects inline credentials and provider secure-map creation

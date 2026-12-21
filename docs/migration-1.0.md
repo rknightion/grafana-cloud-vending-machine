@@ -39,6 +39,22 @@ error and leaves existing composed resources in place. A store that is configure
 but cannot read the key leaves the last synced Secret in place, because the
 `ExternalSecret` keeps its target when the source is unavailable.
 
+### Request Secrets need platform approval
+
+`GrafanaCloudIntegrations` metrics-endpoint jobs, `GrafanaDatasourceAccess`
+connections and `GrafanaAssistantGovernance` MCP servers may reference a Secret only
+when `approvedCredentials` in that kind's Composition input lists it. The shipped
+list is empty.
+
+Before upgrading, list every Secret these requests reference, review each one, and add
+an entry with its namespace, name and endpoint hosts. See
+[Approved request credentials](configuration.md#approved-request-credentials). Change
+any `http://` endpoint that uses a Secret to HTTPS.
+
+**Outcome: refused** for a request that references an unlisted Secret or host. The
+renderer returns an error and leaves existing composed resources in place. Requests
+that reference no Secret are unaffected.
+
 ## Migrating to 2.0
 
 2.0 changes one request kind: `GrafanaProvisioningRepository`. Every other
