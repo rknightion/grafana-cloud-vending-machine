@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	hashfnv "hash/fnv"
+	"strings"
 
 	"github.com/crossplane/function-sdk-go/errors"
 	"github.com/crossplane/function-sdk-go/resource"
@@ -12,6 +13,11 @@ const (
 	defaultStackProfile        = "standard"
 	publicDashboardWriteAction = "dashboards.public:write"
 )
+
+// publicDashboardFixedRoles identifies the one Grafana fixed role that includes
+// publicDashboardWriteAction, by UID and by name. Recheck it against
+// https://grafana.com/docs/grafana/latest/administration/roles-and-permissions/access-control/rbac-fixed-basic-role-definitions/
+var publicDashboardFixedRoles = []string{"fixed_f_GHHRBciaqESXfGz2oCcooqHxs", "fixed:dashboards.public:writer"}
 
 func renderRoleBinding(xr map[string]any) (map[resource.Name]*resource.DesiredComposed, error) {
 	return renderRoleBindingWithPlatformProfile(xr, defaultStackProfile, nil)
@@ -35,7 +41,7 @@ func renderRoleBindingWithPlatformProfile(xr map[string]any, stackProfile string
 		return nil, errors.New("role binding must set metadata name and namespace, stackRef.name, team name/groups, and role name/uid/permissions")
 	}
 	permissions = filterPublicDashboardPermissions(permissions, stackProfile, publicDashboardProfiles)
-	if len(permissions) == 0 {
+	if len(permissions) == 0 || publicDashboardFixedRoleRefused(roleUID, stackProfile, publicDashboardProfiles) {
 		return nil, errors.Errorf("role %q has no permitted permissions", roleName)
 	}
 
@@ -134,7 +140,7 @@ func renderTeamAccessWithPlatformProfile(xr map[string]any, observed map[resourc
 			return nil, errors.Errorf("customRoles[%d] must set name, uid, and permissions", index)
 		}
 		permissions = filterPublicDashboardPermissions(permissions, stackProfile, publicDashboardProfiles)
-		if len(permissions) == 0 {
+		if len(permissions) == 0 || publicDashboardFixedRoleRefused(roleUID, stackProfile, publicDashboardProfiles) {
 			return nil, errors.Errorf("customRoles[%d] %q has no permitted permissions", index, roleName)
 		}
 
@@ -173,6 +179,9 @@ func renderTeamAccessWithPlatformProfile(xr map[string]any, observed map[resourc
 		if roleUID == "" {
 			return nil, errors.Errorf("fixedRoleUids[%d] must not be empty", index)
 		}
+		if publicDashboardFixedRoleRefused(roleUID, stackProfile, publicDashboardProfiles) {
+			return nil, errors.Errorf("fixedRoleUids[%d] %q has no permitted permissions", index, roleUID)
+		}
 		if teamID == "" {
 			continue
 		}
@@ -210,6 +219,23 @@ func filterPublicDashboardPermissions(permissions []any, stackProfile string, pu
 		filtered = append(filtered, item)
 	}
 	return filtered
+}
+
+// publicDashboardFixedRoleRefused applies the same exception to fixed roles.
+// Grafana owns their permissions, so the whole role is refused, not filtered.
+// An empty stackProfile means the referenced stack is not resolved yet. The stack
+// gate admits no new child then, and a fatal result would stop Crossplane from
+// fetching the stack, so the decision waits for the next pass.
+func publicDashboardFixedRoleRefused(roleUID, stackProfile string, publicDashboardProfiles []string) bool {
+	if stackProfile == "" || oneOf(stackProfile, publicDashboardProfiles...) {
+		return false
+	}
+	for _, role := range publicDashboardFixedRoles {
+		if strings.EqualFold(roleUID, role) {
+			return true
+		}
+	}
+	return false
 }
 
 func renderContentAccessPolicy(xr map[string]any, observed map[resource.Name]resource.ObservedComposed) (map[resource.Name]*resource.DesiredComposed, error) {

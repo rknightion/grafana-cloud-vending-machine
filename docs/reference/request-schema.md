@@ -372,7 +372,7 @@ membership and administration, team preferences, additive custom roles, and exis
 | `spec.team.preferences.timezone` | `""` | One of `""`, `utc`, `browser`. |
 | `spec.team.preferences.weekStart` | `""` | One of `""`, `sunday`, `monday`, `saturday`. |
 | `spec.customRoles` | `[]` | List of custom role objects (same shape as `GrafanaCustomRoleBinding.spec.role`, plus optional `group` and `hidden`). Max 20, keyed by `uid`. |
-| `spec.fixedRoleUids` | `[]` | Existing Grafana fixed-role UIDs assigned item-by-item, to avoid whole-role assignment collisions. Max 50. |
+| `spec.fixedRoleUids` | `[]` | Existing Grafana fixed-role UIDs assigned item-by-item, to avoid whole-role assignment collisions. Max 50. See [Role safety](#role-safety). |
 
 `GrafanaTeamAccess` uses `RoleAssignmentItem` rather than the whole-set `RoleAssignment`
 resource, so independently owned team bundles are additive — see
@@ -570,8 +570,12 @@ removes the composed child but the standard policy does not request external Del
 
 `GrafanaCustomRoleBinding` and `GrafanaTeamAccess` filter the exact
 `dashboards.public:write` action from custom roles unless the referenced stack's platform-owned
-profile is in `publicDashboardProfiles`; request authors cannot grant that exception. Built-in
-Viewer, Editor, and Admin roles are unchanged, and custom roles explicitly keep
+profile is in `publicDashboardProfiles`; request authors cannot grant that exception. The same rule
+refuses the fixed role that grants this action, `fixed:dashboards.public:writer` (UID
+`fixed_f_GHHRBciaqESXfGz2oCcooqHxs`). Other
+[fixed roles](https://grafana.com/docs/grafana/latest/administration/roles-and-permissions/access-control/rbac-fixed-basic-role-definitions/)
+are unaffected. A stack created before Grafana 10.2 can use different fixed-role UIDs, so review
+those assignments separately. Built-in Viewer, Editor, and Admin roles are unchanged, and custom roles explicitly keep
 `autoIncrementVersion: false`.
 
 

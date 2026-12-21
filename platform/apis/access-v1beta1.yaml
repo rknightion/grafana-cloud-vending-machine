@@ -172,7 +172,7 @@ spec:
                     type: string
                     minLength: 1
                     maxLength: 190
-                  description: Existing Grafana fixed-role UIDs assigned item-by-item to avoid whole-role assignment collisions.
+                  description: Existing Grafana fixed-role UIDs assigned item-by-item to avoid whole-role assignment collisions. The public-dashboard writer role needs a stack profile in the platform's publicDashboardProfiles.
 ---
 apiVersion: apiextensions.crossplane.io/v2
 kind: CompositeResourceDefinition

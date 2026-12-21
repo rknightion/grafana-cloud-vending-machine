@@ -13,8 +13,8 @@ ones.
 
 ## Migrating to 4.0
 
-4.0 changes platform configuration. No request field is added, removed or
-renamed.
+4.0 changes platform configuration and one fixed-role rule. No request field is
+added, removed or renamed.
 
 ### Git Sync connections read from a consumer secret store
 
@@ -54,6 +54,23 @@ any `http://` endpoint that uses a Secret to HTTPS.
 **Outcome: refused** for a request that references an unlisted Secret or host. The
 renderer returns an error and leaves existing composed resources in place. Requests
 that reference no Secret are unaffected.
+
+### The public-dashboard fixed role follows the platform profile
+
+`GrafanaTeamAccess` can assign `fixed:dashboards.public:writer` (UID
+`fixed_f_GHHRBciaqESXfGz2oCcooqHxs`) only when the referenced stack's profile is in
+`publicDashboardProfiles`. Custom roles already follow that list. Other fixed roles
+and the basic roles are unaffected.
+
+Before upgrading, remove that UID from `spec.fixedRoleUids`, or add the stack's
+profile to `publicDashboardProfiles` in the `GrafanaTeamAccess` Composition input.
+Removing the UID from the request does not remove an existing assignment from
+Grafana, because the common management policies retain external resources. Remove
+the assignment in Grafana as well.
+
+**Outcome: refused** for a request that still assigns the role without an allowed
+profile. The renderer returns an error and leaves existing composed resources in
+place, so other changes to that request also wait until it is corrected.
 
 ## Migrating to 2.0
 
