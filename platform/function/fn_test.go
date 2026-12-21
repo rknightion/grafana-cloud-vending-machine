@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"text/template"
 
 	"github.com/google/go-cmp/cmp"
 
@@ -650,6 +651,58 @@ func TestCredentialChainBuildsStructuredOutputWithoutLiteralToken(t *testing.T) 
 	}
 }
 
+// External Secrets executes the published document as a Go template, so the test
+// executes it too: comparing the unexecuted text would not show what is stored.
+func TestCredentialDocumentKeepsRequestMetadataLiteral(t *testing.T) {
+	for name, value := range map[string]string{
+		"plain":          "CHANGE-0001 (example)",
+		"action":         "CHANGE {{ 1 }}",
+		"trim markers":   "CHANGE {{- 1 -}} next",
+		"nested braces":  "CHANGE {{{{ {single} }}}}",
+		"comment":        "CHANGE {{/* note */}}",
+		"trailing brace": "CHANGE {{",
+		"json specials":  "é & <b> \"quoted\" `raw` \\ \x01",
+	} {
+		t.Run(name, func(t *testing.T) {
+			rsp := runStack(t, stackDocument(map[string]any{
+				"displayName": value, "changeReference": value, "configurationItemReference": value,
+			}), nil)
+			data := nestedMap(t, desiredResource(t, rsp, "credentials"), "spec", "template", "data")
+			source, _ := data["vending.json"].(string)
+			parsed, err := template.New("vending.json").Funcs(template.FuncMap{
+				"toString": func(value any) string { return fmt.Sprint(value) },
+				"toJson":   mustJSON,
+			}).Parse(source)
+			if err != nil {
+				t.Fatalf("parse published document template: %v", err)
+			}
+			var rendered strings.Builder
+			if err := parsed.Execute(&rendered, map[string]any{"attribute.key": "example-value"}); err != nil {
+				t.Fatalf("execute published document template: %v", err)
+			}
+			var got map[string]any
+			if err := json.Unmarshal([]byte(rendered.String()), &got); err != nil {
+				t.Fatalf("published document is not JSON: %v\n%s", err, rendered.String())
+			}
+			want := map[string]any{
+				"stack_name":                          value,
+				"stack_slug":                          "teamdemo01",
+				"stack_url":                           "https://teamdemo01.grafana.net",
+				"stack_region":                        "prod-us-central-0",
+				"organization":                        "example-primary",
+				"usage":                               "production",
+				"change_reference":                    value,
+				"configuration_item_reference":        value,
+				"stack_service_account_token":         "example-value",
+				"telemetry_access_policy_secret_path": "/platform/grafana-cloud/stacks/example-primary/production/teamdemo01/telemetry-publisher",
+			}
+			if diff := cmp.Diff(want, got); diff != "" {
+				t.Fatalf("published document differs (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
 func TestPlatformSettingsArePortableAndApplied(t *testing.T) {
 	input := mustJSON(map[string]any{
 		"apiVersion": "platform.example.org/v1beta1",
@@ -948,6 +1001,89 @@ func TestPublicDashboardWriteRequiresAnAllowedReferencedStackProfile(t *testing.
 	if got := len(renderedRolePermissions(t, allowed, "role")); got != 2 {
 		t.Fatalf("allowed referenced-stack profile rendered %d permissions, want public write preserved", got)
 	}
+}
+
+func TestPublicDashboardFixedRoleRequiresAnAllowedReferencedStackProfile(t *testing.T) {
+	const (
+		publicUID  = "fixed_f_GHHRBciaqESXfGz2oCcooqHxs"
+		publicName = "fixed:dashboards.public:writer"
+		otherUID   = "fixed_C2x8IxkiBc1KZVjyYH775T9jNMQ"
+		input      = `{"spec":{"publicDashboardProfiles":["public-dashboards"]}}`
+		refusal    = "has no permitted permissions"
+	)
+	team := map[string]*fnv1.Resource{"team": observedResource(`{"status":{"atProvider":{"teamId":42}}}`)}
+	stack := func(profile string) *fnv1.Resources {
+		return requiredStackResourceWithProfile("teamdemo01", "grafana-vending", "True", profile)
+	}
+	claim := func(kind string, spec map[string]any) string {
+		spec["stackRef"] = map[string]any{"name": "teamdemo01"}
+		return mustJSON(map[string]any{
+			"apiVersion": "platform.example.org/v1beta1", "kind": kind,
+			"metadata": map[string]any{"name": "example-publisher", "namespace": "grafana-vending"}, "spec": spec,
+		})
+	}
+	fixed := func(uids ...any) string {
+		return claim("GrafanaTeamAccess", map[string]any{"team": map[string]any{"name": "Example Publishers"}, "fixedRoleUids": uids})
+	}
+	role := func(uid string) map[string]any {
+		return map[string]any{"name": "example", "uid": uid, "permissions": []any{map[string]any{"action": "dashboards:read"}}}
+	}
+	call := func(t *testing.T, document string, observed map[string]*fnv1.Resource, required *fnv1.Resources) *fnv1.RunFunctionResponse {
+		return callFunctionWithRequiredResourcesAndInput(t, document, observed, required, requiredResourceCapabilities(), input)
+	}
+	assignment := func(uid string) string { return "fixed-role-assignment-" + stableResourceSuffix(uid) }
+
+	for name, tc := range map[string]struct {
+		document string
+		observed map[string]*fnv1.Resource
+	}{
+		"UID":                    {fixed(publicUID), team},
+		"name":                   {fixed(publicName), team},
+		"letter case":            {fixed(strings.ToUpper(publicUID)), team},
+		"beside another role":    {fixed(otherUID, publicUID), team},
+		"before the Team exists": {fixed(publicUID), nil},
+		"as a team custom role":  {claim("GrafanaTeamAccess", map[string]any{"team": map[string]any{"name": "Example Publishers"}, "customRoles": []any{role(publicUID)}}), team},
+		"as a bound custom role": {claim("GrafanaCustomRoleBinding", map[string]any{"team": map[string]any{"name": "Example Publishers", "groups": []any{"example"}}, "role": role(publicUID)}), nil},
+	} {
+		t.Run("refused "+name, func(t *testing.T) {
+			if fatal := fatalResult(call(t, tc.document, tc.observed, stack("standard"))); !strings.Contains(fatal, refusal) {
+				t.Fatalf("fatal result = %q, want %q", fatal, refusal)
+			}
+		})
+	}
+
+	t.Run("allowed profile", func(t *testing.T) {
+		rsp := call(t, fixed(publicUID), team, stack("public-dashboards"))
+		if fatal := fatalResult(rsp); fatal != "" {
+			t.Fatalf("allowed profile was refused: %s", fatal)
+		}
+		desiredResource(t, rsp, assignment(publicUID))
+	})
+	t.Run("other fixed roles", func(t *testing.T) {
+		// The dashboard and folder writer roles do not include public sharing.
+		uids := []any{otherUID, "fixed_OK2YOQGIoI1G031hVzJB6rAJQAs", "fixed_wJXLoTzgE7jVuz90dryYoiogL0o"}
+		rsp := call(t, fixed(uids...), team, stack("standard"))
+		if fatal := fatalResult(rsp); fatal != "" {
+			t.Fatalf("unrelated fixed role was refused: %s", fatal)
+		}
+		for _, uid := range uids {
+			desiredResource(t, rsp, assignment(uid.(string)))
+		}
+	})
+	t.Run("unresolved stack", func(t *testing.T) {
+		// Crossplane stops resolving requirements after a fatal result, so the
+		// profile must be requested before the role can be judged.
+		rsp := call(t, fixed(publicUID), team, nil)
+		if fatal := fatalResult(rsp); fatal != "" {
+			t.Fatalf("role was judged before the stack profile was known: %s", fatal)
+		}
+		if rsp.GetRequirements().GetResources()[referencedStackRequirement] == nil {
+			t.Fatal("referenced stack was not requested")
+		}
+		if _, rendered := rsp.GetDesired().GetResources()[assignment(publicUID)]; rendered {
+			t.Fatal("assignment was admitted before the stack profile was known")
+		}
+	})
 }
 
 func renderedRolePermissions(t *testing.T, rsp *fnv1.RunFunctionResponse, name string) []any {

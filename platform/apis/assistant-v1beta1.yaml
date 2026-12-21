@@ -176,7 +176,7 @@ spec:
                                 - ""
                       customHeadersSecretRef:
                         type: object
-                        description: Optional Secret in this namespace containing write-only MCP HTTP header values.
+                        description: Optional Secret in this namespace containing write-only MCP HTTP header values. It must be listed in the platform's approvedCredentials.
                         required:
                           - name
                         properties:
@@ -204,6 +204,9 @@ spec:
         apiVersion: platform.example.org/v1beta1
         kind: GrafanaAssistantGovernanceConfig
         spec:
+          # Reviewed Secrets that requests may reference, each bound to a namespace
+          # and to the exact endpoint hosts that may receive it.
+          approvedCredentials: []
           ruleProfiles:
             - name: inert-guidance
               ruleContent: Use only the inert example guidance.

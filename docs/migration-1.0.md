@@ -6,10 +6,71 @@ description: Schema-led migration across the repository's breaking API boundarie
 # Migration and adoption
 
 This page carries every breaking migration this repository has published. Read
-the section for the boundary you are crossing. [Migrating to 2.0](#migrating-to-20)
+the section for the boundary you are crossing. [Migrating to 4.0](#migrating-to-40)
 is the current one; [Migrating to 1.0](#migrating-to-10) is retained because the
 adoption and cross-cluster consumption procedures below are still the supported
 ones.
+
+## Migrating to 4.0
+
+4.0 changes platform configuration and one fixed-role rule. No request field is
+added, removed or renamed.
+
+### Git Sync connections read from a consumer secret store
+
+`GrafanaProvisioningConnection` no longer uses `secretStoreRef`. Its Composition
+input must set `consumerSecretStoreRef` with a `name` and `kind`, and that store
+cannot be the platform store. `GrafanaProjectContent` still uses
+`secretStoreRef`.
+
+Before upgrading:
+
+1. Create a store named `grafana-git-sync-secrets` in each request namespace that
+   uses Git Sync, following [AWS permissions](security.md#aws-permissions).
+2. Copy each Git Sync credential to a path that store can read.
+3. If you patch the Composition input, replace `secretStoreRef` with
+   `consumerSecretStoreRef`.
+
+After upgrading, point each claim's `credential.remoteRef.key` at the new path and
+confirm the `ExternalSecret` is Ready.
+
+**Outcome: refused** while the store is not configured. The renderer returns an
+error and leaves existing composed resources in place. A store that is configured
+but cannot read the key leaves the last synced Secret in place, because the
+`ExternalSecret` keeps its target when the source is unavailable.
+
+### Request Secrets need platform approval
+
+`GrafanaCloudIntegrations` metrics-endpoint jobs, `GrafanaDatasourceAccess`
+connections and `GrafanaAssistantGovernance` MCP servers may reference a Secret only
+when `approvedCredentials` in that kind's Composition input lists it. The shipped
+list is empty.
+
+Before upgrading, list every Secret these requests reference, review each one, and add
+an entry with its namespace, name and endpoint hosts. See
+[Approved request credentials](configuration.md#approved-request-credentials). Change
+any `http://` endpoint that uses a Secret to HTTPS.
+
+**Outcome: refused** for a request that references an unlisted Secret or host. The
+renderer returns an error and leaves existing composed resources in place. Requests
+that reference no Secret are unaffected.
+
+### The public-dashboard fixed role follows the platform profile
+
+`GrafanaTeamAccess` can assign `fixed:dashboards.public:writer` (UID
+`fixed_f_GHHRBciaqESXfGz2oCcooqHxs`) only when the referenced stack's profile is in
+`publicDashboardProfiles`. Custom roles already follow that list. Other fixed roles
+and the basic roles are unaffected.
+
+Before upgrading, remove that UID from `spec.fixedRoleUids`, or add the stack's
+profile to `publicDashboardProfiles` in the `GrafanaTeamAccess` Composition input.
+Removing the UID from the request does not remove an existing assignment from
+Grafana, because the common management policies retain external resources. Remove
+the assignment in Grafana as well.
+
+**Outcome: refused** for a request that still assigns the role without an allowed
+profile. The renderer returns an error and leaves existing composed resources in
+place, so other changes to that request also wait until it is corrected.
 
 ## Migrating to 2.0
 

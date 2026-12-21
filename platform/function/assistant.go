@@ -140,6 +140,9 @@ func renderAssistantGovernance(xr map[string]any, observed map[resource.Name]res
 			if secretName == "" {
 				return nil, errors.Errorf("mcpServers[%d].customHeadersSecretRef.name must be set", index)
 			}
+			if err := requireApprovedMCPHeaders(config, namespace, secretName, parameters["configuration"]); err != nil {
+				return nil, errors.Wrapf(err, "mcpServers[%d].customHeadersSecretRef", index)
+			}
 			parameters["customHeadersSecretRef"] = map[string]any{"name": secretName}
 		}
 
@@ -159,6 +162,18 @@ func renderAssistantGovernance(xr map[string]any, observed map[resource.Name]res
 	}
 
 	return desired, nil
+}
+
+// requireApprovedMCPHeaders skips the host check only for a built-in server,
+// whose endpoint Grafana supplies and the request cannot set.
+func requireApprovedMCPHeaders(config map[string]any, namespace, secretName string, rendered any) error {
+	configuration, _ := rendered.(map[string]any)
+	endpoint := stringValue(configuration, "url", "")
+	if endpoint == "" && stringValue(configuration, "builtinId", "") != "" {
+		_, err := approvedCredentialHosts(config, namespace, secretName)
+		return err
+	}
+	return requireApprovedCredential(config, namespace, secretName, endpoint)
 }
 
 func assistantRuleProfile(config map[string]any, name string) (map[string]any, bool) {

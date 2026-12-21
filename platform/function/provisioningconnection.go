@@ -100,7 +100,36 @@ func provisioningConnectionCredentialConfig(req *fnv1.RunFunctionRequest, rsp *f
 // it is the half of the chain Grafana accepts, so restoring the reference form
 // once the 403 is fixed upstream is a one-line change here rather than a
 // re-design. GCV-0074 tracks that, and the catalog README states the cost.
+//
+// A claim names its own remote key, so it reads through the consumer store. That
+// store's reader identity, set by the platform, is what bounds the claim.
 func renderProvisioningConnection(xr map[string]any, observed map[resource.Name]resource.ObservedComposed, config map[string]any) (map[resource.Name]*resource.DesiredComposed, error) {
+	store, err := consumerSecretStoreReference(config)
+	if err != nil {
+		return nil, err
+	}
+	return renderProvisioningConnectionFromStore(xr, observed, config, store)
+}
+
+// consumerSecretStoreReference has no default, so the platform always makes this
+// choice explicitly and separately from its own store.
+func consumerSecretStoreReference(config map[string]any) (map[string]any, error) {
+	spec, _ := config["spec"].(map[string]any)
+	store, _ := spec["consumerSecretStoreRef"].(map[string]any)
+	name, kind := stringValue(store, "name", ""), stringValue(store, "kind", "")
+	if name == "" || kind == "" {
+		return nil, errors.New("platform configuration must set consumerSecretStoreRef name and kind for provisioning connections")
+	}
+	platform := configuredPlatformSettings(config)
+	if name == platform.secretStoreName && kind == platform.secretStoreKind {
+		return nil, errors.New("platform configuration consumerSecretStoreRef must not be the platform secret store")
+	}
+	return map[string]any{"name": name, "kind": kind}, nil
+}
+
+// renderProvisioningConnectionFromStore is shared with project content, whose
+// remote key comes from a platform-owned profile rather than from a claim.
+func renderProvisioningConnectionFromStore(xr map[string]any, observed map[resource.Name]resource.ObservedComposed, config, store map[string]any) (map[resource.Name]*resource.DesiredComposed, error) {
 	metadata, _ := xr["metadata"].(map[string]any)
 	spec, _ := xr["spec"].(map[string]any)
 	name, _ := metadata["name"].(string)
@@ -142,7 +171,6 @@ func renderProvisioningConnection(xr map[string]any, observed map[resource.Name]
 	credentialSecret := name + "-credential"
 	secureValueUID := name + "-secure-value"
 	connectionUID := name
-	settings := configuredPlatformSettings(config)
 	annotations := func(externalName string) map[string]any {
 		return map[string]any{"crossplane.io/external-name": externalName}
 	}
@@ -161,7 +189,7 @@ func renderProvisioningConnection(xr map[string]any, observed map[resource.Name]
 	desired := map[resource.Name]*resource.DesiredComposed{
 		provisioningConnectionExternalSecret: newDesired("external-secrets.io/v1", "ExternalSecret", namespace, credentialSecret, annotations(credentialSecret), map[string]any{
 			"refreshInterval": "1h",
-			"secretStoreRef":  settings.secretStoreReference(),
+			"secretStoreRef":  store,
 			// Retain preserves the last synced value if the remote source disappears;
 			// deleting this owner still removes its Secret. External Grafana credential
 			// deletion requires platform authorization and Connection-before-Securevalue

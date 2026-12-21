@@ -342,7 +342,9 @@ func cloudIntegrationConfig() map[string]any {
 	return map[string]any{
 		"referencedStack": map[string]any{"name": "teamdemo01", "namespace": "grafana-vending", "stackID": "12345", "usage": "development", "organizationProviderConfigName": "grafana-cloud-org-example", "cloudProviderURL": "https://cloud-provider.example.invalid",
 			"organizationCredentialSecretRef": map[string]any{"name": "grafana-cloud-org-example-credentials", "namespace": "grafana-vending", "key": "credentials"}},
-		"spec": map[string]any{"cloudIntegrationProfiles": []any{map[string]any{
+		"spec": map[string]any{"approvedCredentials": []any{map[string]any{
+			"namespace": "grafana-vending", "secretName": "approved-endpoint-credential", "endpointHosts": []any{"metrics.example.invalid"},
+		}}, "cloudIntegrationProfiles": []any{map[string]any{
 			"name": "development-standard", "usage": "development", "maxScrapeJobs": 10, "minScrapeIntervalSeconds": 60,
 			"awsAccounts":      []any{map[string]any{"name": "example-account", "roleArn": "replace-with-platform-role-arn", "regions": []any{"us-east-1"}}},
 			"azureCredentials": []any{map[string]any{"name": "example-azure", "clientId": "platform-client-id", "tenantId": "platform-tenant-id", "clientSecretSecretRef": map[string]any{"name": "platform-azure-credential", "key": "client-secret"}, "untrustedCredential": "untrusted-credential-material"}},

@@ -50,12 +50,36 @@ The Composition input (a `GrafanaVendingConfig` object embedded in
 | `organizations` | Registry entries keyed by organization name. Each supplies an organization ProviderConfig name, resolved in the request namespace, plus its allowed regions and usages. There is no fallback entry. |
 | `allowedUsages` | Additional platform-wide usage allow-list. A request must pass this list as well as the selected organization's list; the reference values are `development` and `production`. |
 | `outputSecretPrefix` | The external path prefix for generated per-stack documents. |
-| `publicDashboardProfiles` | Platform-owned profiles allowed to retain the exact custom-role action `dashboards.public:write`; every other profile has that action stripped. Built-in Viewer/Editor/Admin roles are unchanged. |
+| `publicDashboardProfiles` | Platform-owned profiles allowed to retain the exact custom-role action `dashboards.public:write`; every other profile has that action stripped. The same profiles may use the fixed role `fixed:dashboards.public:writer`; every other profile is refused it. Set the list in the Composition input for `GrafanaCustomRoleBinding` and `GrafanaTeamAccess`. Built-in Viewer/Editor/Admin roles are unchanged. |
 | `deletionAuthorizations` | Platform-owned list of exact request `namespace`, `name`, Kubernetes `uid`, and immutable `profile` tuples authorized for `spec.lifecycle.externalResources: Delete`. It is empty by default; UID binding prevents an authorization from applying to a later request that reuses the same name. |
-| `secretStoreRef` | Either a namespaced `SecretStore` or a `ClusterSecretStore`. |
+| `secretStoreRef` | The platform store for generated and platform-owned credentials. Either a namespaced `SecretStore` or a `ClusterSecretStore`. |
+| `consumerSecretStoreRef` | Required by `GrafanaProvisioningConnection`, in `platform/apis/provisioning-connection-v1beta1.yaml`. Names the store that claims read Git Sync credentials from. It needs its own reader identity and cannot be the platform store. |
+| `approvedCredentials` | Secrets that `GrafanaCloudIntegrations`, `GrafanaDatasourceAccess` and `GrafanaAssistantGovernance` requests may reference. Set it in the Composition for each kind. It is empty by default. See [Approved request credentials](#approved-request-credentials). |
 | `fleetPipelineProfiles` | Required by `GrafanaFleetPipelines`. Each selectable profile supplies at least one matcher plus platform-owned `team`, `cost-centre`, and `environment` labels; the shipped `standard` profile is defined in `platform/apis/fleet-v1beta1.yaml`. Requests select a name and cannot supply pipeline contents or attribution values. |
 | `ssoProfiles` | Approved OAuth or SAML settings and Secret references. |
 | `incidentProfiles` | Approved relay URLs and authorization Secret references. |
+
+### Approved request credentials
+
+Three request kinds can name a local Secret for an outbound endpoint: metrics-endpoint scrape jobs,
+datasource connections and MCP server headers. The platform decides which Secrets they may use:
+
+```yaml
+approvedCredentials:
+  - namespace: grafana-vending
+    secretName: example-endpoint-credential
+    endpointHosts:
+      - metrics.example.invalid
+```
+
+The renderer refuses a request unless one entry matches the request namespace and the Secret name, and
+`endpointHosts` contains the host of the request's URL. Hosts match exactly. Include the port when the
+URL has one. The URL must use HTTPS and carry no userinfo. An MCP server that sets only `builtinId`
+needs the Secret entry but no host. A request that names no Secret needs no entry.
+
+An entry approves every key in the Secret, so use one Secret for each endpoint credential. Never list
+an organization, stack or provider credential. The host check covers the request URL. It does not
+cover redirects or other endpoints that a datasource plugin reads from `jsonDataEncoded` or a query.
 
 Every organization-plane child uses the selected registry ProviderConfig in the request namespace.
 The v2 ProviderConfig is namespaced, so every namespace allowed to contain requests must carry a

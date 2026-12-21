@@ -6,7 +6,8 @@ UID is also the composite name, so Kubernetes admission permits only one owner f
 namespace.
 
 An environment overlay must provide the datasource connection settings and replace the stack and
-team identifiers with observed values. This public catalog contains no endpoint or credential.
+team identifiers with observed values. If the connection references a Secret, the platform must list
+it and the datasource host in [`approvedCredentials`](../../../docs/configuration.md#approved-request-credentials). This public catalog contains no endpoint or credential.
 The two forms of team identity are both required: datasource permissions use the numeric team ID,
 while LBAC uses the team UID.
 

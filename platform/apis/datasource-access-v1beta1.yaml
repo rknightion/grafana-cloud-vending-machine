@@ -111,6 +111,7 @@ spec:
                           description: Non-sensitive datasource plugin configuration encoded as JSON. Credentials belong in secureJsonDataEncodedSecretRef.
                         secureJsonDataEncodedSecretRef:
                           type: object
+                          description: Local Secret listed in the platform's approvedCredentials for the url host.
                           required:
                             - name
                             - key
@@ -125,6 +126,7 @@ spec:
                               maxLength: 253
                         httpHeadersSecretRef:
                           type: object
+                          description: Local Secret listed in the platform's approvedCredentials for the url host.
                           required:
                             - name
                           properties:
@@ -184,3 +186,10 @@ spec:
     - step: render-grafana-datasource-access
       functionRef:
         name: function-grafana-vending
+      input:
+        apiVersion: platform.example.org/v1beta1
+        kind: GrafanaVendingConfig
+        spec:
+          # Reviewed Secrets that requests may reference, each bound to a namespace
+          # and to the exact endpoint hosts that may receive it.
+          approvedCredentials: []

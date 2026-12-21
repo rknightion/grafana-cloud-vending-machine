@@ -173,6 +173,9 @@ func renderCloudIntegrations(xr map[string]any, observed map[resource.Name]resou
 				"scrapeIntervalSeconds": job.scrapeIntervalSeconds, "stackId": stackID, "url": job.url,
 			}
 			secretRef, _ := job.authentication["secretRef"].(map[string]any)
+			if err := requireApprovedCredential(config, namespace, stringValue(secretRef, "name", ""), job.url); err != nil {
+				return nil, errors.Wrapf(err, "scrape job %q", job.name)
+			}
 			if job.authentication["method"] == "basic" {
 				forProvider["authenticationBasicUsername"] = job.authentication["username"]
 				forProvider["authenticationBasicPasswordSecretRef"] = secretRef

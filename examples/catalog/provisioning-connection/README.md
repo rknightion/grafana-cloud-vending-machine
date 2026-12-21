@@ -2,7 +2,13 @@
 
 Apply this connection before a `GrafanaProvisioningRepository` that references it. The repository only names an existing Grafana connection; this API establishes that connection and its credential bridge first.
 
-The request contains no credential literal, Kubernetes Secret value, or provider `secure` create map, and those guards reject all three on create and on update. Its `credential.remoteRef` identifies a value in the configured consumer secret store. An ExternalSecret materializes that value into a Kubernetes Secret in the request namespace, and a Grafana `SecurevalueV1Beta1` references that Secret.
+The request contains no credential literal, Kubernetes Secret value, or provider `secure` create map, and those guards reject all three on create and on update. Its `credential.remoteRef` identifies a value in the consumer secret store named by the platform's `consumerSecretStoreRef`. An ExternalSecret materializes that value into a Kubernetes Secret in the request namespace, and a Grafana `SecurevalueV1Beta1` references that Secret.
+
+## Consumer secret store
+
+A claim chooses the remote key, and the platform chooses the store. The shipped Composition reads from a `SecretStore` named `grafana-git-sync-secrets`, separate from the `grafana-vending-secrets` store that holds organization and stack credentials. The renderer refuses a claim when `consumerSecretStoreRef` is missing or names the platform store.
+
+The store's reader identity sets what a claim can reach. Give each request namespace its own role that can read only that namespace's Git Sync credentials. `deploy/aws/git-sync-secret-store.yaml` and `deploy/aws/git-sync-iam-policy.json` show the shape for AWS. See [AWS permissions](../../../docs/security.md#aws-permissions).
 
 ## Git Sync credential exposure
 

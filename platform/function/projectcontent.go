@@ -137,7 +137,7 @@ func renderProjectContent(xr map[string]any, observed map[resource.Name]resource
 			gitObserved[key] = child
 		}
 	}
-	git, err := renderProvisioningConnection(projectContentGitClaim(p), gitObserved, config)
+	git, err := renderProvisioningConnectionFromStore(projectContentGitClaim(p), gitObserved, config, configuredPlatformSettings(config).secretStoreReference())
 	if err != nil {
 		state["projectStack"] = "Refused"
 		return nil, fmt.Errorf("project-stack Git Sync: %w", err)
