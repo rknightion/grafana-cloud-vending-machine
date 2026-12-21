@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,6 +12,7 @@ import (
 	fnv1 "github.com/crossplane/function-sdk-go/proto/v1"
 	"github.com/crossplane/function-sdk-go/resource"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"sigs.k8s.io/yaml"
 )
 
 func TestProvisioningConnectionStagesCredentialBridgeAndConnection(t *testing.T) {
@@ -34,7 +36,7 @@ func TestProvisioningConnectionStagesCredentialBridgeAndConnection(t *testing.T)
 	if got := credentialSpec["refreshInterval"]; got != "1h" {
 		t.Fatalf("ExternalSecret refresh interval = %v, want 1h", got)
 	}
-	if got := nestedMap(t, credentialSpec, "secretStoreRef"); got["name"] != "platform-secrets" || got["kind"] != "ClusterSecretStore" {
+	if got := nestedMap(t, credentialSpec, "secretStoreRef"); got["name"] != "consumer-secrets" || got["kind"] != "ClusterSecretStore" {
 		t.Fatalf("ExternalSecret store ref = %#v", got)
 	}
 	target := nestedMap(t, credentialSpec, "target")
@@ -566,6 +568,114 @@ func TestProvisioningConnectionAdmissionRejectsCredentialBearingURL(t *testing.T
 	}
 }
 
+// The store a claim reads from is a platform decision. The shipped Composition
+// must pick one that has its own reader identity, separate from the store that
+// holds organization and stack credentials.
+func TestProvisioningConnectionReadsFromTheConsumerStore(t *testing.T) {
+	const platformStore = "grafana-vending-secrets"
+	config := shippedCompositionInput(t, "../apis/provisioning-connection-v1beta1.yaml")
+	desired, err := renderProvisioningConnection(provisioningConnectionClaim("dashboards-github"), nil, config)
+	if err != nil {
+		t.Fatalf("render with the shipped Composition input: %v", err)
+	}
+	ref := nestedMap(t, desired[provisioningConnectionExternalSecret].Resource.UnstructuredContent(), "spec", "secretStoreRef")
+	if ref["name"] == platformStore {
+		t.Fatalf("shipped Composition reads claim credentials from the platform store: %#v", ref)
+	}
+
+	document, err := os.ReadFile("../../deploy/aws/git-sync-secret-store.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var store map[string]any
+	if err := yaml.Unmarshal(document, &store); err != nil {
+		t.Fatal(err)
+	}
+	if store["kind"] != ref["kind"] || nestedMap(t, store, "metadata")["name"] != ref["name"] {
+		t.Fatalf("example store %v %v does not match the Composition's %#v", store["kind"], nestedMap(t, store, "metadata")["name"], ref)
+	}
+	if role, _ := nestedMap(t, store, "spec", "provider", "aws")["role"].(string); role == "" {
+		t.Fatal("example store has no role of its own, so it would use the controller's platform-wide identity")
+	}
+
+	document, err = os.ReadFile("../../deploy/aws/git-sync-iam-policy.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var policy struct {
+		Statement []struct{ Action, Resource []string }
+	}
+	if err := json.Unmarshal(document, &policy); err != nil {
+		t.Fatal(err)
+	}
+	if len(policy.Statement) == 0 {
+		t.Fatal("example reader policy has no statement")
+	}
+	for _, statement := range policy.Statement {
+		for _, action := range statement.Action {
+			if action != "secretsmanager:GetSecretValue" && action != "secretsmanager:DescribeSecret" {
+				t.Errorf("example reader policy allows %s", action)
+			}
+		}
+		for _, target := range statement.Resource {
+			if !strings.HasPrefix(target, "arn:aws:secretsmanager:*:*:secret:/platform/grafana-git-sync/grafana-vending/") {
+				t.Errorf("example reader policy reaches %s", target)
+			}
+		}
+	}
+}
+
+func TestProvisioningConnectionRequiresAConsumerStore(t *testing.T) {
+	for name, spec := range map[string]map[string]any{
+		"no store":                 {},
+		"platform store only":      {"secretStoreRef": map[string]any{"name": "platform-secrets", "kind": "SecretStore"}},
+		"incomplete":               {"consumerSecretStoreRef": map[string]any{"name": "consumer-secrets"}},
+		"same as default platform": {"consumerSecretStoreRef": map[string]any{"name": "grafana-vending-secrets", "kind": "SecretStore"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			desired, err := renderProvisioningConnection(provisioningConnectionClaim("dashboards-github"), nil, map[string]any{"spec": spec})
+			if err == nil || !strings.Contains(err.Error(), "consumerSecretStoreRef") {
+				t.Fatalf("render error = %v, want a consumerSecretStoreRef refusal", err)
+			}
+			if len(desired) != 0 {
+				t.Fatalf("refused render returned %d resources", len(desired))
+			}
+		})
+	}
+}
+
+// Project content takes its Git credential reference from a platform-owned
+// profile, so it stays on the platform store.
+func TestProjectContentGitCredentialUsesThePlatformStore(t *testing.T) {
+	_, _, _, desired := projectContentComplete(t)
+	ref := nestedMap(t, desired["git-credential"].Resource.UnstructuredContent(), "spec", "secretStoreRef")
+	if ref["name"] != "grafana-vending-secrets" || ref["kind"] != "SecretStore" {
+		t.Fatalf("project content Git credential store = %#v", ref)
+	}
+}
+
+// shippedCompositionInput returns the function input of the Composition in path.
+func shippedCompositionInput(t *testing.T, path string) map[string]any {
+	t.Helper()
+	documents, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, document := range bytes.Split(documents, []byte("\n---\n")) {
+		var object map[string]any
+		if err := yaml.Unmarshal(document, &object); err != nil {
+			t.Fatal(err)
+		}
+		if object["kind"] != "Composition" {
+			continue
+		}
+		pipeline, _, _ := unstructured.NestedSlice(object, "spec", "pipeline")
+		return nestedMap(t, pipeline[0].(map[string]any), "input")
+	}
+	t.Fatalf("%s has no Composition", path)
+	return nil
+}
+
 func provisioningConnectionClaim(name string) map[string]any {
 	return map[string]any{
 		"apiVersion": "platform.example.org/v1beta1", "kind": "GrafanaProvisioningConnection",
@@ -591,7 +701,7 @@ func provisioningConnectionConfig() map[string]any {
 }
 
 func provisioningConnectionConfigWithoutCredential() map[string]any {
-	return map[string]any{"spec": map[string]any{"secretStoreRef": map[string]any{"name": "platform-secrets", "kind": "ClusterSecretStore"}}}
+	return map[string]any{"spec": map[string]any{"consumerSecretStoreRef": map[string]any{"name": "consumer-secrets", "kind": "ClusterSecretStore"}}}
 }
 
 func provisioningConnectionDeletePreparedObserved(name, apiVersion, kind string) resource.ObservedComposed {
