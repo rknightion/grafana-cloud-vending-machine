@@ -775,7 +775,7 @@ func renderStack(xr map[string]any, observed map[resource.Name]resource.Observed
 
 	changeReference, _ := spec["changeReference"].(string)
 	configurationItemReference, _ := spec["configurationItemReference"].(string)
-	outputDocument := fmt.Sprintf(`{{ $token := index . "attribute.key" | toString }}{"stack_name":%q,"stack_slug":%q,"stack_url":%q,"stack_region":%q,"organization":%q,"usage":%q,"change_reference":%q,"configuration_item_reference":%q,"stack_service_account_token":{{ $token | toJson }},"telemetry_access_policy_secret_path":%q}`, displayName, slug, "https://"+slug+".grafana.net", region, organization, usage, changeReference, configurationItemReference, telemetryOutputPath)
+	outputDocument := fmt.Sprintf(`{{ $token := index . "attribute.key" | toString }}{"stack_name":%s,"stack_slug":%q,"stack_url":%q,"stack_region":%q,"organization":%q,"usage":%q,"change_reference":%s,"configuration_item_reference":%s,"stack_service_account_token":{{ $token | toJson }},"telemetry_access_policy_secret_path":%q}`, templateJSONString(displayName), slug, "https://"+slug+".grafana.net", region, organization, usage, templateJSONString(changeReference), templateJSONString(configurationItemReference), telemetryOutputPath)
 	desired["credentials"] = newDesired("external-secrets.io/v1alpha1", "PushSecret", namespace, slug+"-credentials", nil,
 		map[string]any{
 			"refreshInterval": "1h", "updatePolicy": "Replace", "deletionPolicy": pushSecretDeletionPolicy,
@@ -1045,6 +1045,13 @@ func stringListValue(object map[string]any, key string, fallback []string) []str
 
 func (s platformSettings) secretStoreReference() map[string]any {
 	return map[string]any{"name": s.secretStoreName, "kind": s.secretStoreKind}
+}
+
+// templateJSONString encodes free text as a JSON string inside a Go template.
+// The template engine emits the text unchanged instead of parsing its braces.
+func templateJSONString(value string) string {
+	encoded, _ := json.Marshal(value) // A string always encodes.
+	return strings.ReplaceAll(string(encoded), "{{", `{{"{{"}}`)
 }
 
 func observedString(observed map[resource.Name]resource.ObservedComposed, name resource.Name, fieldPath string) string {
