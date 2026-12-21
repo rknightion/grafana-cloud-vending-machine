@@ -6,10 +6,38 @@ description: Schema-led migration across the repository's breaking API boundarie
 # Migration and adoption
 
 This page carries every breaking migration this repository has published. Read
-the section for the boundary you are crossing. [Migrating to 2.0](#migrating-to-20)
+the section for the boundary you are crossing. [Migrating to 4.0](#migrating-to-40)
 is the current one; [Migrating to 1.0](#migrating-to-10) is retained because the
 adoption and cross-cluster consumption procedures below are still the supported
 ones.
+
+## Migrating to 4.0
+
+4.0 changes platform configuration. No request field is added, removed or
+renamed.
+
+### Git Sync connections read from a consumer secret store
+
+`GrafanaProvisioningConnection` no longer uses `secretStoreRef`. Its Composition
+input must set `consumerSecretStoreRef` with a `name` and `kind`, and that store
+cannot be the platform store. `GrafanaProjectContent` still uses
+`secretStoreRef`.
+
+Before upgrading:
+
+1. Create a store named `grafana-git-sync-secrets` in each request namespace that
+   uses Git Sync, following [AWS permissions](security.md#aws-permissions).
+2. Copy each Git Sync credential to a path that store can read.
+3. If you patch the Composition input, replace `secretStoreRef` with
+   `consumerSecretStoreRef`.
+
+After upgrading, point each claim's `credential.remoteRef.key` at the new path and
+confirm the `ExternalSecret` is Ready.
+
+**Outcome: refused** while the store is not configured. The renderer returns an
+error and leaves existing composed resources in place. A store that is configured
+but cannot read the key leaves the last synced Secret in place, because the
+`ExternalSecret` keeps its target when the source is unavailable.
 
 ## Migrating to 2.0
 

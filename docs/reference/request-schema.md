@@ -586,7 +586,8 @@ Viewer, Editor, and Admin roles are unchanged, and custom roles explicitly keep
 - `GrafanaProvisioningRepository` rejects a `dashboard` field. A Git-provisioned subtree and a
   classic Crossplane Dashboard must never claim the same content route.
 - `GrafanaProvisioningConnection` rejects inline credentials and provider secure-map creation
-  shapes on the claim; only a consumer secret-store reference is accepted. The composed Grafana
+  shapes on the claim; only a consumer secret-store reference is accepted. The platform names that
+  store in `consumerSecretStoreRef`, and the renderer refuses the platform store. The composed Grafana
   Connection is the one place in this repository where a credential value, not a reference, reaches
   a `forProvider`: Grafana Cloud returns `403 identity type access-policy not allowed` for the
   secure-value reference form, from a service account and from an interactive user alike, so only

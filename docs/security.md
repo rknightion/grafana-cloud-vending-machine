@@ -132,6 +132,17 @@ deploy/aws/iam-policy.json is the minimum policy shape for the example paths. At
 
 Do not put long-lived AWS keys in SecretStore. The controller should obtain short-lived credentials from workload identity. Restrict CreateSecret, PutSecretValue, and TagResource to the output prefix; allow DeleteSecret only for output documents carrying the function's stable `grafana-cloud-vending-machine: managed` tag; restrict read access to the input and output paths actually required.
 
+Git Sync claims read from a separate store. A `GrafanaProvisioningConnection` author chooses the
+remote key, so the store's identity decides what the claim can read. Apply
+`deploy/aws/git-sync-secret-store.yaml` in each request namespace that uses Git Sync:
+
+1. Create one role for the namespace with `deploy/aws/git-sync-iam-policy.json`, changing the
+   namespace segment of the path. Do not grant it any `/platform/grafana-cloud/` path.
+2. Let the External Secrets controller identity assume that role, and set the role on the store. A
+   store without a role uses the controller's own identity and gives no separation.
+3. Keep Git Sync credentials for that namespace under
+   `/platform/grafana-git-sync/<namespace>/`.
+
 The example uses AWS Secrets Manager, not Systems Manager Parameter Store. The function itself only emits SecretStore references, so another ESO provider can be substituted if it supports ExternalSecret and PushSecret with the required structured-value behavior.
 
 `PushSecret` uses retain behaviour by default, so removing an unarmed request does not delete its

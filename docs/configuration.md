@@ -52,7 +52,8 @@ The Composition input (a `GrafanaVendingConfig` object embedded in
 | `outputSecretPrefix` | The external path prefix for generated per-stack documents. |
 | `publicDashboardProfiles` | Platform-owned profiles allowed to retain the exact custom-role action `dashboards.public:write`; every other profile has that action stripped. Built-in Viewer/Editor/Admin roles are unchanged. |
 | `deletionAuthorizations` | Platform-owned list of exact request `namespace`, `name`, Kubernetes `uid`, and immutable `profile` tuples authorized for `spec.lifecycle.externalResources: Delete`. It is empty by default; UID binding prevents an authorization from applying to a later request that reuses the same name. |
-| `secretStoreRef` | Either a namespaced `SecretStore` or a `ClusterSecretStore`. |
+| `secretStoreRef` | The platform store for generated and platform-owned credentials. Either a namespaced `SecretStore` or a `ClusterSecretStore`. |
+| `consumerSecretStoreRef` | Required by `GrafanaProvisioningConnection`, in `platform/apis/provisioning-connection-v1beta1.yaml`. Names the store that claims read Git Sync credentials from. It needs its own reader identity and cannot be the platform store. |
 | `fleetPipelineProfiles` | Required by `GrafanaFleetPipelines`. Each selectable profile supplies at least one matcher plus platform-owned `team`, `cost-centre`, and `environment` labels; the shipped `standard` profile is defined in `platform/apis/fleet-v1beta1.yaml`. Requests select a name and cannot supply pipeline contents or attribution values. |
 | `ssoProfiles` | Approved OAuth or SAML settings and Secret references. |
 | `incidentProfiles` | Approved relay URLs and authorization Secret references. |
