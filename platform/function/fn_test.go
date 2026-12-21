@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"text/template"
 
 	"github.com/google/go-cmp/cmp"
 
@@ -647,6 +648,58 @@ func TestCredentialChainBuildsStructuredOutputWithoutLiteralToken(t *testing.T) 
 	wantRef := map[string]any{"key": "credentials", "name": "teamdemo01-provider-credentials", "namespace": "grafana-vending"}
 	if diff := cmp.Diff(wantRef, secretRef); diff != "" {
 		t.Fatalf("ProviderConfig secret reference differs (-want +got):\n%s", diff)
+	}
+}
+
+// External Secrets executes the published document as a Go template, so the test
+// executes it too: comparing the unexecuted text would not show what is stored.
+func TestCredentialDocumentKeepsRequestMetadataLiteral(t *testing.T) {
+	for name, value := range map[string]string{
+		"plain":          "CHANGE-0001 (example)",
+		"action":         "CHANGE {{ 1 }}",
+		"trim markers":   "CHANGE {{- 1 -}} next",
+		"nested braces":  "CHANGE {{{{ {single} }}}}",
+		"comment":        "CHANGE {{/* note */}}",
+		"trailing brace": "CHANGE {{",
+		"json specials":  "é & <b> \"quoted\" `raw` \\ \x01",
+	} {
+		t.Run(name, func(t *testing.T) {
+			rsp := runStack(t, stackDocument(map[string]any{
+				"displayName": value, "changeReference": value, "configurationItemReference": value,
+			}), nil)
+			data := nestedMap(t, desiredResource(t, rsp, "credentials"), "spec", "template", "data")
+			source, _ := data["vending.json"].(string)
+			parsed, err := template.New("vending.json").Funcs(template.FuncMap{
+				"toString": func(value any) string { return fmt.Sprint(value) },
+				"toJson":   mustJSON,
+			}).Parse(source)
+			if err != nil {
+				t.Fatalf("parse published document template: %v", err)
+			}
+			var rendered strings.Builder
+			if err := parsed.Execute(&rendered, map[string]any{"attribute.key": "example-value"}); err != nil {
+				t.Fatalf("execute published document template: %v", err)
+			}
+			var got map[string]any
+			if err := json.Unmarshal([]byte(rendered.String()), &got); err != nil {
+				t.Fatalf("published document is not JSON: %v\n%s", err, rendered.String())
+			}
+			want := map[string]any{
+				"stack_name":                          value,
+				"stack_slug":                          "teamdemo01",
+				"stack_url":                           "https://teamdemo01.grafana.net",
+				"stack_region":                        "prod-us-central-0",
+				"organization":                        "example-primary",
+				"usage":                               "production",
+				"change_reference":                    value,
+				"configuration_item_reference":        value,
+				"stack_service_account_token":         "example-value",
+				"telemetry_access_policy_secret_path": "/platform/grafana-cloud/stacks/example-primary/production/teamdemo01/telemetry-publisher",
+			}
+			if diff := cmp.Diff(want, got); diff != "" {
+				t.Fatalf("published document differs (-want +got):\n%s", diff)
+			}
+		})
 	}
 }
 
