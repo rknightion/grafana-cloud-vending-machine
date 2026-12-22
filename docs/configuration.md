@@ -73,8 +73,8 @@ approvedCredentials:
 ```
 
 The renderer refuses a request unless one entry matches the request namespace and the Secret name, and
-`endpointHosts` contains the host of the request's URL. Hosts match exactly. Include the port when the
-URL has one. The URL must use HTTPS and carry no userinfo. An MCP server that sets only `builtinId`
+`endpointHosts` contains the host of the request's URL. Hosts match exactly, ignoring case. Include
+the port when the URL has one. The URL must use HTTPS and carry no userinfo. An MCP server that sets only `builtinId`
 needs the Secret entry but no host. A request that names no Secret needs no entry.
 
 An entry approves every key in the Secret, so use one Secret for each endpoint credential. Never list

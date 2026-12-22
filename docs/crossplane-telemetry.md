@@ -12,7 +12,9 @@ monitoring stack.
 
 ## Metric families
 
-The function module pins `github.com/crossplane/crossplane-runtime/v2 v2.4.0`. The runtime source
+The Grafana provider pins `github.com/crossplane/crossplane-runtime/v2 v2.4.0` in its
+[module definition](https://github.com/grafana/crossplane-provider-grafana/blob/v2.15.0/go.mod).
+The function module has its own runtime dependency. The provider's runtime source
 constructs the four managed reconciler histograms in
 [`pkg/reconciler/managed/metrics.go`](https://github.com/crossplane/crossplane-runtime/blob/v2.4.0/pkg/reconciler/managed/metrics.go#L31-L85)
 and the three state-recorder gauges in

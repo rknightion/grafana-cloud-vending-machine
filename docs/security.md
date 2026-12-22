@@ -72,9 +72,9 @@ The example expects one document per registry entry at `/platform/grafana-cloud/
 The environment overlay materializes each organization credential into a separate Kubernetes Secret
 formatted for the provider. Each namespaced organization ProviderConfig references only its own
 Secret. Repeat those resources for every request namespace, keeping the registry name identical;
-namespace RBAC should prevent request authors from reading any of them. Requests that name a Secret can
-use only the Secrets and endpoint hosts in the platform's
-[`approvedCredentials`](configuration.md#approved-request-credentials).
+namespace RBAC should prevent request authors from reading any of them. See the platform's
+[`approvedCredentials`](configuration.md#approved-request-credentials) for restrictions on
+request-supplied Secret references.
 
 ### Rotating administrator token
 
