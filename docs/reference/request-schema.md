@@ -463,7 +463,7 @@ members carries ordinary membership only; team administrators are a separate set
 
 Custom role permissions are an allow list; there is no deny rule. Prefer the narrowest action and scope, keep global=false for stack-local roles, and validate actions against the Grafana version deployed to the target stack. The access-and-rbac example demonstrates alert-rule read/create/write plus the supporting folder-read and data-source-query permissions rather than granting organization Admin. Narrow folders:* and datasources:* to named UIDs in a real catalog.
 
-The pinned provider has a Role initializer defect: although autoIncrementVersion is optional in its CRD, the initializer rejects a Role that omits it. The workaround still applies at v2.14.0. The function therefore emits autoIncrementVersion=false explicitly and never owns the deprecated, server-managed version field. Recheck this workaround when upgrading the provider.
+The pinned provider has a Role initializer defect: although autoIncrementVersion is optional in its CRD, the initializer rejects a Role that omits it. The function therefore emits autoIncrementVersion=false explicitly and never owns the deprecated, server-managed version field. Recheck this workaround when upgrading the provider.
 
 RoleAssignment manages the entire set of actors for a role and conflicts with RoleAssignmentItem. GrafanaCustomRoleBinding is safe only because it creates a unique role and owns that role's entire assignment set. GrafanaTeamAccess uses RoleAssignmentItem so multiple team bundles can add assignments independently. Never manage the same role/actor pair through both APIs.
 
@@ -589,8 +589,8 @@ those assignments separately. Built-in Viewer, Editor, and Admin roles are uncha
   set.
 - `GrafanaCloudIntegrations` scrape jobs, `GrafanaDatasourceAccess` connections and
   `GrafanaAssistantGovernance` MCP servers can reference a Secret only when the platform's
-  `approvedCredentials` lists it for the request namespace and endpoint host. The renderer enforces
-  this during reconciliation, so a refusal appears on the composite and not at admission.
+  [`approvedCredentials`](../configuration.md#approved-request-credentials) permits it. The renderer
+  enforces this during reconciliation, so a refusal appears on the composite and not at admission.
 - `GrafanaProvisioningRepository` rejects a `dashboard` field. A Git-provisioned subtree and a
   classic Crossplane Dashboard must never claim the same content route.
 - `GrafanaProvisioningConnection` rejects inline credentials and provider secure-map creation
