@@ -29,7 +29,7 @@ jobs:
           persist-credentials: false
 
       - name: Check the docs
-        uses: rknightion/.github/.github/actions/docs-check@6b87c19a6b37d32be7853f694fba290b0bd8a58c # v1.64.0
+        uses: rknightion/.github/.github/actions/docs-check@282c2e532e9f25650b5e4e9d45ccd67b64c02fab # v1.64.2
 
       - name: Install ripgrep
         run: sudo apt-get update && sudo apt-get install -y ripgrep
@@ -135,7 +135,7 @@ jobs:
       contents: read
       security-events: write
       actions: read
-    uses: rknightion/.github/.github/workflows/zizmor.yml@6b87c19a6b37d32be7853f694fba290b0bd8a58c # v1.64.0
+    uses: rknightion/.github/.github/workflows/zizmor.yml@282c2e532e9f25650b5e4e9d45ccd67b64c02fab # v1.64.2
     with:
       enforce: true
 
@@ -145,7 +145,7 @@ jobs:
     if: github.event_name == 'pull_request'
     permissions:
       contents: read
-    uses: rknightion/.github/.github/workflows/privacy-sweep.yml@6b87c19a6b37d32be7853f694fba290b0bd8a58c # v1.64.0
+    uses: rknightion/.github/.github/workflows/privacy-sweep.yml@282c2e532e9f25650b5e4e9d45ccd67b64c02fab # v1.64.2
 
   # Single aggregator the branch ruleset gates. Keeping the ruleset pinned to one
   # check means the job list above can change without touching branch protection.
