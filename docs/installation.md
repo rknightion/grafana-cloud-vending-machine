@@ -227,14 +227,8 @@ Argo CD pruning a `GrafanaCloudStackRequest` uses the default
 composed managed-resource objects, while external Grafana and secret-manager objects are
 **orphaned rather than destroyed**. Stack-local content is not retained independently when an armed
 decommission deletes the Stack; deleting the Stack destroys that content. An authorized `Delete`
-value is a separate, three-stage decommission path: the
-first reviewed request change arms intent and waits for `status.deletionReady=true` (observed
-`deleteProtection=false`, deletion-managed rotating tokens, and finalized/currently synced
-credential PushSecrets); Stage 2 removes dependent access claims and waits for their Kubernetes
-objects and finalizers to be gone while the Stack still exists; Stage 3 removes the request. Armed
-Delete removes only the Stack, administrator service account/token, telemetry
-access policy/token, and administrator/telemetry `PushSecret` documents. See the
-[decommission runbook](governance.md#decommission-runbook).
+value is a separate, three-stage decommission path. See the
+[decommission runbook](governance.md#decommission-runbook) for the stages and what Delete covers.
 
 External retention does **not** retain MR-owned Kubernetes connection Secrets: garbage collection
 removes them when their managed resources are removed, even in Retain mode. Before approving any

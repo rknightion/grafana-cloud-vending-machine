@@ -151,7 +151,7 @@ rehearsal.
 | [Architecture](architecture.md) | The three-controller split, reconciliation, and where state lives |
 | [Secrets](secrets.md) | ESO wiring and the credential rotation model |
 | [SSO](sso.md) | OAuth and SAML configuration |
-| [Security](security.md) | Supply-chain controls, secret handling, and the Retain-by-default lifecycle |
+| [Security](security.md) | Supply-chain controls, the Retain-by-default lifecycle and publication scanning |
 | [Governance](governance.md) | Token ceilings, network restrictions, product modules, retention, and tenancy |
 | [Migration and adoption](migration-1.0.md) | Breaking schema changes per release boundary |
 | [Existing stacks](existing-stacks.md) | Consuming, transferring and adopting stacks that already exist, inventory first |

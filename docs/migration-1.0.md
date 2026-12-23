@@ -27,7 +27,7 @@ cannot be the platform store. `GrafanaProjectContent` still uses
 Before upgrading:
 
 1. Create a store named `grafana-git-sync-secrets` in each request namespace that
-   uses Git Sync, following [AWS permissions](security.md#aws-permissions).
+   uses Git Sync, following [AWS permissions](secrets.md#aws-permissions).
 2. Copy each Git Sync credential to a path that store can read.
 3. If you patch the Composition input, replace `secretStoreRef` with
    `consumerSecretStoreRef`.

@@ -86,7 +86,7 @@ Browse the hosted site at [m7kni.io/grafana-cloud-vending-machine](https://m7kni
 | [Catalog](docs/reference/catalog.md) | Every inert catalog example and its adaptation boundary |
 | [Secrets](docs/secrets.md) | Organization credentials, rotating tokens, ESO, and AWS permissions |
 | [SSO](docs/sso.md) | OAuth and SAML profiles and reconciliation modes |
-| [Security](docs/security.md) | Credential boundaries, token models, RBAC, and network restrictions |
+| [Security](docs/security.md) | Supply-chain controls, the Retain-by-default lifecycle, controller access and publication scanning |
 | [Governance](docs/governance.md) | Token ceilings, bounded product APIs, retention, tenancy, expiry, SCIM scope, and reviewed decommission |
 | [Migration and adoption](docs/migration-1.0.md) | Breaking schema changes per release boundary |
 | [Existing stacks](docs/existing-stacks.md) | Consuming, transferring and adopting existing stacks, inventory first |
