@@ -1,6 +1,8 @@
 ---
 title: Architecture
 description: The three-controller split between Argo CD, Crossplane, and External Secrets Operator, reconciliation ownership, and where state lives
+kind: explanation
+reader: operator
 ---
 
 # Architecture

@@ -1,6 +1,8 @@
 ---
 title: Governance and product modules
 description: Platform token policy, bounded product vending, promotion ladders, retention and identity scope
+kind: explanation
+reader: operator
 ---
 
 # Governance and product modules

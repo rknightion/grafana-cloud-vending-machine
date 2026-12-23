@@ -1,6 +1,8 @@
 ---
 title: Request Schema Reference
 description: The CompositeResourceDefinitions this repository ships, their kinds, short names, and CRD identity
+kind: reference
+reader: user
 ---
 
 # Request Schema Reference

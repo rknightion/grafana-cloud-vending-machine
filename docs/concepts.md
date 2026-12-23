@@ -1,6 +1,8 @@
 ---
 title: Core concepts
 description: The Crossplane and GitOps concepts used by this Grafana Cloud vending-machine reference
+kind: explanation
+reader: user
 ---
 
 # Core concepts

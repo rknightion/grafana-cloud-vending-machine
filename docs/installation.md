@@ -1,11 +1,13 @@
 ---
 title: Installation
 description: Bootstrapping Crossplane, External Secrets Operator, and the platform components, either directly or through Argo CD
+kind: guide
+reader: operator
 ---
 
 # Installation
 
-See [Migration and adoption](migration-1.0.md) for breaking schema changes across major releases and the supported adoption and cluster-handover procedures.
+See [Migration and adoption](migration-1.0.md) for breaking schema changes across major releases, and [Existing stacks](existing-stacks.md) for the supported adoption and cluster-handover procedures.
 
 This page covers bootstrapping the platform itself. Once it is installed and healthy, vending a
 stack is the copy-edit-review-commit path in [Getting started](getting-started.md).

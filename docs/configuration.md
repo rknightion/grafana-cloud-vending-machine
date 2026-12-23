@@ -1,6 +1,8 @@
 ---
 title: Configuration
 description: Platform policy, profiles, and the organization registry for the vending machine
+kind: reference
+reader: operator
 ---
 
 # Configuration

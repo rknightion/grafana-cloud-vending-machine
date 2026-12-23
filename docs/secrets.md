@@ -1,6 +1,8 @@
 ---
 title: Secrets
 description: How External Secrets Operator wires per-organization credentials in and rotating per-stack tokens out
+kind: explanation
+reader: operator
 ---
 
 # Secrets

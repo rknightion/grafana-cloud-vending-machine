@@ -1,6 +1,8 @@
 ---
 title: Catalog Reference
 description: Every example under examples/catalog, what it demonstrates, and what an adopter must change before use
+kind: reference
+reader: user
 ---
 
 # Catalog Reference

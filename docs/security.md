@@ -1,6 +1,8 @@
 ---
 title: Security
 description: Supply-chain verification, credential handling, and the Retain-by-default lifecycle with platform-authorized deletion
+kind: explanation
+reader: operator
 ---
 
 # Security
