@@ -1,6 +1,8 @@
 ---
 title: External project integration
 description: A source-grounded contract for turning a consuming platform project CR into a reviewed Grafana Cloud stack request
+kind: reference
+reader: integrator
 ---
 
 # External project integration

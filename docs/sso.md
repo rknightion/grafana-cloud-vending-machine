@@ -1,6 +1,8 @@
 ---
 title: SSO
 description: OAuth and SAML configuration for vended Grafana Cloud stacks, and the platform-owned profile model
+kind: explanation
+reader: operator
 ---
 
 # SSO

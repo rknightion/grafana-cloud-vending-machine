@@ -1,11 +1,13 @@
 ---
 title: Installation
 description: Bootstrapping Crossplane, External Secrets Operator, and the platform components, either directly or through Argo CD
+kind: guide
+reader: operator
 ---
 
 # Installation
 
-See [Migration and adoption](migration-1.0.md) for breaking schema changes across major releases and the supported adoption and cluster-handover procedures.
+See [Migration and adoption](migration-1.0.md) for breaking schema changes across major releases, and [Existing stacks](existing-stacks.md) for the supported adoption and cluster-handover procedures.
 
 This page covers bootstrapping the platform itself. Once it is installed and healthy, vending a
 stack is the copy-edit-review-commit path in [Getting started](getting-started.md).
@@ -171,78 +173,15 @@ kubectl get providerconfig.grafana.m.crossplane.io -n grafana-vending
 
 The optional profile secrets are intentionally excluded from `deploy/aws/kustomization.yaml`.
 Apply `deploy/aws/optional-profile-secrets.yaml` only after the corresponding remote secrets and
-profile definitions are ready — it contains OAuth inputs for the example `generic_oauth` and
-`azuread` profiles plus the incident relay input. The example SAML profile uses public IdP
-metadata and needs no committed key material.
+profile definitions are ready — it contains OAuth inputs for the `example-oidc` (`generic_oauth`)
+and `example-azuread` profiles plus the incident relay input. The `example-saml` profile uses public
+IdP metadata and needs no committed key material.
 
 ### 5. Hand off to the first-request guide
 
 The platform bootstrap is complete once the provider, function, `ProviderConfig`, and secret
 handoffs are healthy. Follow [Getting started](getting-started.md) for the end-to-end
 copy-edit-review-commit flow, including the first request and reconciliation checks.
-### Installation command reference
-
-These steps are suitable for a disposable or evaluation cluster. Review every manifest and replace the API group, region, repository, secret paths, profiles, and package reference before treating the result as production.
-
-### 1. Prepare the repository
-
-Fork or copy the repository, choose an API group under a domain you control, and update platform.example.org everywhere. Change the repository URLs and function package path to your fork.
-
-Keep `enabled/` empty until the controllers, provider, secret store, and every registered
-organization ProviderConfig are healthy.
-
-### 2. Install Crossplane
-
-~~~bash
-helm upgrade --install crossplane crossplane \
-  --repo https://charts.crossplane.io/stable \
-  --version 2.3.4 \
-  --namespace crossplane-system \
-  --create-namespace \
-  --values deploy/crossplane/values.yaml
-~~~
-
-Wait for the Crossplane and RBAC manager deployments to become Available.
-
-### 3. Install ESO
-
-~~~bash
-helm upgrade --install external-secrets external-secrets \
-  --repo https://charts.external-secrets.io \
-  --version 2.6.0 \
-  --namespace external-secrets \
-  --create-namespace \
-  --values deploy/external-secrets/values.yaml
-~~~
-
-Configure workload identity before applying the SecretStore. Confirm every organization credential
-exists at its configured remote path.
-
-### 4. Install the platform and environment configuration
-
-~~~bash
-kubectl create namespace grafana-vending
-kubectl apply -k platform
-kubectl apply -k deploy/aws
-~~~
-
-Wait for the provider and function:
-
-~~~bash
-kubectl wait provider.pkg.crossplane.io/provider-grafana \
-  --for=condition=HealthyPackageRevision \
-  --timeout=10m
-
-kubectl wait function.pkg.crossplane.io/function-grafana-vending \
-  --for=condition=HealthyPackageRevision \
-  --timeout=10m
-
-kubectl get providerconfig.grafana.m.crossplane.io -n grafana-vending
-~~~
-
-The optional profile secrets are intentionally excluded from deploy/aws/kustomization.yaml. Apply deploy/aws/optional-profile-secrets.yaml only after the corresponding remote secrets and profile definitions are ready. The file includes OAuth inputs for example-oidc and example-azuread plus the incident relay input; the example-saml profile uses public IdP metadata and needs no committed key material.
-
-
 
 ## Argo CD installation
 

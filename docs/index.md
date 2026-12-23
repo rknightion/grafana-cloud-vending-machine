@@ -137,7 +137,8 @@ What the gate does prove, and the limit of each:
 So credential minting, stack adoption, cross-cluster migration and drift correction are described
 and unit-proven here, and they are **not** exercised end to end. Rehearse them in an environment
 you own, against a disposable stack, before running them against one carrying traffic. Treat every
-procedure in [Migration and adoption](migration-1.0.md) as requiring that rehearsal.
+procedure in [Migration and adoption](migration-1.0.md) and [Existing stacks](existing-stacks.md) as requiring that
+rehearsal.
 
 ## Reading further
 
@@ -152,7 +153,8 @@ procedure in [Migration and adoption](migration-1.0.md) as requiring that rehear
 | [SSO](sso.md) | OAuth and SAML configuration |
 | [Security](security.md) | Supply-chain controls, secret handling, and the Retain-by-default lifecycle |
 | [Governance](governance.md) | Token ceilings, network restrictions, product modules, retention, and tenancy |
-| [Migration and adoption](migration-1.0.md) | Breaking schema changes per release boundary, inventory-first adoption, and the non-destructive handover path |
+| [Migration and adoption](migration-1.0.md) | Breaking schema changes per release boundary |
+| [Existing stacks](existing-stacks.md) | Consuming, transferring and adopting stacks that already exist, inventory first |
 | [Troubleshooting](troubleshooting.md) | Common failure modes |
 | [FAQ](faq.md) | Short answers to recurring questions |
 

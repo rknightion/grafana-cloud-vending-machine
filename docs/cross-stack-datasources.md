@@ -1,3 +1,8 @@
+---
+kind: explanation
+reader: operator
+---
+
 # Cross-stack project content
 
 ## Credential ownership and lifecycle decision

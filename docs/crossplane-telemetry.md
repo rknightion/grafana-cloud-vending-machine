@@ -1,6 +1,8 @@
 ---
 title: Native Crossplane telemetry
 description: The managed-resource metrics Crossplane and the Grafana provider expose without custom instrumentation
+kind: reference
+reader: operator
 ---
 
 # Native Crossplane telemetry

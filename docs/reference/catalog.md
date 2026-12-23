@@ -1,6 +1,8 @@
 ---
 title: Catalog Reference
 description: Every example under examples/catalog, what it demonstrates, and what an adopter must change before use
+kind: reference
+reader: user
 ---
 
 # Catalog Reference
@@ -32,7 +34,6 @@ README describing its ownership boundary.
 | [sso-create-only](https://github.com/rknightion/grafana-cloud-vending-machine/tree/main/examples/catalog/sso-create-only/) | OAuth initialization followed by administrator ownership | Approved OAuth profile and handoff policy |
 | [sso-azuread](https://github.com/rknightion/grafana-cloud-vending-machine/tree/main/examples/catalog/sso-azuread/) | Enforced Azure AD OAuth with group role mapping | Tenant/application values, group claims, role expression, and client-secret path |
 | [sso-saml](https://github.com/rknightion/grafana-cloud-vending-machine/tree/main/examples/catalog/sso-saml/) | Enforced SAML metadata and role mapping | Metadata, attributes, signing requirements, and a tested administrator login path |
-
 | [alerting-routing](https://github.com/rknightion/grafana-cloud-vending-machine/tree/main/examples/catalog/alerting-routing/) | Complete notification-policy tree, ordinary rules, and observed OnCall receiver reference | Whole-tree ownership, folder UID and same-stack OnCall request |
 | [oncall](https://github.com/rknightion/grafana-cloud-vending-machine/tree/main/examples/catalog/oncall/) | Rotating schedule, escalation chain, inbound-email integration and catch-all route | Existing responder usernames, explicit UTC anchor, one request per stack |
 | [cloud-integrations](https://github.com/rknightion/grafana-cloud-vending-machine/tree/main/examples/catalog/cloud-integrations/) | Budgeted AWS, Azure and endpoint telemetry configuration | Platform account/credential profiles and organization ProviderConfig registry |

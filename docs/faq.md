@@ -1,6 +1,8 @@
 ---
 title: FAQ
 description: Short answers to recurring questions about the Grafana Cloud vending machine
+kind: explanation
+reader: operator
 ---
 
 # FAQ
@@ -67,8 +69,8 @@ platform-owned organization registry; generated documents use
 Not casually. Adoption is a change of controller ownership, not just a manifest deployment, and
 needs a rehearsed inventory of the stack's current identity, service accounts, tokens, SSO
 provider, plugins, and content before any resource is created under this platform's control. See
-the adoption and migration guidance in the project
-[Migration and adoption](migration-1.0.md).
+the adoption guidance in
+[Existing stacks](existing-stacks.md).
 
 ## Why does a new request take more than one reconciliation to become Ready?
 

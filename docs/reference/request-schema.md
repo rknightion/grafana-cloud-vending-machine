@@ -1,6 +1,8 @@
 ---
 title: Request Schema Reference
 description: The CompositeResourceDefinitions this repository ships, their kinds, short names, and CRD identity
+kind: reference
+reader: user
 ---
 
 # Request Schema Reference
@@ -27,7 +29,6 @@ and the organization registry are in [Configuration](../configuration.md); worke
 | `GrafanaDatasourceAccess` | `grafanadatasourceaccesses` | `gcdatasourceaccess` | `grafana-datasource-access-v1beta1` | `stackRef`, `datasource`, `teams` |
 | `GrafanaProvisioningConnection` | `grafanaprovisioningconnections` | `gcprovisioningconn` | `grafana-provisioning-connection-v1beta1` | `stackRef`, `title`, `type`, `description`, `url`, `github`, `credential`, `decrypters`, `secureVersion` |
 | `GrafanaProvisioningRepository` | `grafanaprovisioningrepositories` | `gcprovisioningrepo` | `grafana-provisioning-repository-v1beta1` | `stackRef`, `repository` |
-
 | `GrafanaK6Project` | `grafanak6projects` | `gck6` | `grafana-k6-project-v1beta1` | `stackRef`, `grafanaUser`, `allowedLoadZones` |
 | `GrafanaSyntheticMonitoring` | `grafanasyntheticmonitorings` | `gcsm` | `grafana-synthetic-monitoring-v1beta1` | `stackRef` |
 | `GrafanaStackLadder` | `grafanastackladders` | None | `grafana-stack-ladder-v1beta1` | `organization`, `region`, `promotionDirection`, `rungs`, `repository` |
@@ -410,7 +411,8 @@ built-in Viewer, Editor, and Admin basic roles. The supported customization poin
 basic-role mapping, fixed/custom role assignments, and per-folder or per-dashboard permissions.
 Fixed roles are Grafana-managed definitions. Assignment uses the role UUID, not its display name;
 inventory the target stack before using any UUID because availability varies by Grafana version,
-edition, entitlement, and stack creation date.
+edition, entitlement, and stack creation date. For example, the reviewed catalog maps
+`fixed:datasources:reader` to `fixed_C2x8IxkiBc1KZVjyYH775T9jNMQ`.
 
 `GrafanaTeamAccess` supports both `members` and `externalGroups`. Direct members must already
 exist in Grafana. External groups require the applicable Team Sync capability. With
@@ -419,14 +421,17 @@ by Team Sync while still managing the direct member set declared in Git. Give ea
 Kubernetes owner.
 
 `members` carries ordinary membership only; team administrators are a separate set. Declaring
-administrators claims ownership of team administration, and an empty list demotes every
+administrators claims ownership of team administration, and because the provider treats an empty
+set as authoritative, an empty list demotes every
 administrator, including ones added in the Grafana UI. Omitting the field leaves administration
 alone, which is the safer choice for a team adopted from an existing stack.
 
 Custom role permissions are an allow list; there is no deny rule. Prefer the narrowest action and
 scope, keep `global: false` for stack-local roles, and validate actions against the Grafana version
 deployed to the target stack. Narrow `folders:*` and `datasources:*` to named UIDs in a real
-catalog rather than granting organization Admin.
+catalog rather than granting organization Admin. The `access-and-rbac` example demonstrates
+alert-rule read, create and write plus the supporting folder-read and data-source-query
+permissions.
 
 The pinned provider has a Role initializer defect: although `autoIncrementVersion` is optional in
 its CRD, the initializer rejects a Role that omits it. The function emits
@@ -445,30 +450,6 @@ it on the next enforced reconciliation. Put all grants for a target into one
 resources retain or orphan their external state when their Kubernetes policy is removed; armed
 Delete is reserved for state that can outlive the Stack. Edits while the policy exists are still
 repaired.
-### Role and ACL ownership
-
-Grafana authorization has several layers that should not be collapsed into one giant role document:
-
-1. SSO maps a user to the organization basic role Viewer, Editor, Admin, or None.
-2. Teams group users through direct membership and/or identity-provider Team Sync.
-3. Grafana-managed fixed roles provide reusable capability bundles and can be assigned to a Team by UID.
-4. Custom roles contain explicit action/scope pairs and are assigned to Teams.
-5. Folder and dashboard ACLs grant View, Edit, or Admin to a basic role, Team, or individual actor for one content target.
-
-The current provider does not offer a resource that rewrites the global definitions of the built-in Viewer, Editor, and Admin basic roles. Do not model that as if it did. The supported customization points are SSO basic-role mapping, fixed/custom role assignments, and per-folder or per-dashboard permissions. Fixed roles are Grafana-managed definitions. Assignment uses the role UUID, not its display name: for example, the reviewed catalog maps fixed:datasources:reader to fixed_C2x8IxkiBc1KZVjyYH775T9jNMQ. Inventory the target stack before using any UUID because availability varies by version, edition, entitlement, and stack creation date.
-
-GrafanaTeamAccess supports both members and externalGroups. Direct members must already exist in Grafana. External groups require the applicable Team Sync capability. With ignoreExternallySyncedMembers=true, provider membership reconciliation ignores members supplied by Team Sync while still managing the direct member set declared in Git. Give each Team one Kubernetes owner.
-
-members carries ordinary membership only; team administrators are a separate set. Declaring administrators claims ownership of team administration, and because the provider treats an empty set as authoritative, an empty list demotes every administrator including ones added in the Grafana UI. Omitting the field leaves them alone, which is what a team adopted from an existing stack normally wants.
-
-Custom role permissions are an allow list; there is no deny rule. Prefer the narrowest action and scope, keep global=false for stack-local roles, and validate actions against the Grafana version deployed to the target stack. The access-and-rbac example demonstrates alert-rule read/create/write plus the supporting folder-read and data-source-query permissions rather than granting organization Admin. Narrow folders:* and datasources:* to named UIDs in a real catalog.
-
-The pinned provider has a Role initializer defect: although autoIncrementVersion is optional in its CRD, the initializer rejects a Role that omits it. The function therefore emits autoIncrementVersion=false explicitly and never owns the deprecated, server-managed version field. Recheck this workaround when upgrading the provider.
-
-RoleAssignment manages the entire set of actors for a role and conflicts with RoleAssignmentItem. GrafanaCustomRoleBinding is safe only because it creates a unique role and owns that role's entire assignment set. GrafanaTeamAccess uses RoleAssignmentItem so multiple team bundles can add assignments independently. Never manage the same role/actor pair through both APIs.
-
-FolderPermission and DashboardPermission also manage the entire ACL. Omitting an entry removes it on the next enforced reconciliation. Put all grants for a target into one GrafanaContentAccessPolicy, including basic-role grants that should remain. These stack-local ACL resources retain/orphan their external state when their Kubernetes policy is removed; armed Delete is reserved for state that can outlive the Stack. Edits while the policy exists are still repaired.
-
 
 ## Specialist modules
 

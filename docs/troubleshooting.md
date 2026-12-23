@@ -1,6 +1,8 @@
 ---
 title: Troubleshooting
 description: Common problems vending or reconciling a Grafana Cloud stack, and how to diagnose them
+kind: guide
+reader: operator
 ---
 
 # Troubleshooting
@@ -146,7 +148,7 @@ kubectl get deployment -n crossplane-system -l pkg.crossplane.io/provider=provid
 wait for the observer's provider-assigned ID. Do not add a request-supplied ID,
 change the realm to an organization, or create an ordinary Stack as a
 workaround. The source semantics are documented in
-[existing-stack ownership and cross-cluster consumption](migration-1.0.md#existing-stack-ownership-and-cross-cluster-consumption).
+[Consume a stack without transferring it](existing-stacks.md#consume-a-stack-without-transferring-it).
 
 ## Credential documents conflict during a stack handoff
 
@@ -159,7 +161,7 @@ even while both Kubernetes resources appear healthy.
 consumer credentials on their distinct profile-owned output path. Retire the
 source writer and wait for its finalizer before starting a target writer for an
 existing path; otherwise move consumers to a new verified path first. Follow
-the ordered [full ownership transfer](migration-1.0.md#transfer-full-stack-ownership-between-clusters) procedure before resuming reconciliation.
+the ordered [full ownership transfer](existing-stacks.md#transfer-full-stack-ownership-between-clusters) procedure before resuming reconciliation.
 
 ## Running the validation gate
 

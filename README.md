@@ -88,7 +88,8 @@ Browse the hosted site at [m7kni.io/grafana-cloud-vending-machine](https://m7kni
 | [SSO](docs/sso.md) | OAuth and SAML profiles and reconciliation modes |
 | [Security](docs/security.md) | Credential boundaries, token models, RBAC, and network restrictions |
 | [Governance](docs/governance.md) | Token ceilings, bounded product APIs, retention, tenancy, expiry, SCIM scope, and reviewed decommission |
-| [Migration and adoption](docs/migration-1.0.md) | Breaking schema changes per release boundary, and inventory-first, non-destructive adoption |
+| [Migration and adoption](docs/migration-1.0.md) | Breaking schema changes per release boundary |
+| [Existing stacks](docs/existing-stacks.md) | Consuming, transferring and adopting existing stacks, inventory first |
 | [Troubleshooting](docs/troubleshooting.md) | Recurring reconciliation and validation failures |
 | [FAQ](docs/faq.md) | Short answers to common questions |
 

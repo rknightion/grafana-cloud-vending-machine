@@ -1,6 +1,8 @@
 ---
 title: Security
 description: Supply-chain verification, credential handling, and the Retain-by-default lifecycle with platform-authorized deletion
+kind: explanation
+reader: operator
 ---
 
 # Security
@@ -28,8 +30,9 @@ The repository's function workflow:
 
 `platform/function/install.yaml` pins the signed digest and verifies it against this
 repository's exact `main`-branch workflow identity before Crossplane installs it — the same
-PreSync-hook pattern as the provider. The verification Job name contains the digest prefix, so
-changing the digest creates a new gate rather than reusing an old successful Job.
+PreSync-hook pattern as the provider. The verification Job keeps the stable name
+`verify-function-grafana-vending`, and `BeforeHookCreation` deletes the preceding Job, so a changed
+digest is verified again.
 
 Forking this repository means changing the package repository and the expected Cosign workflow
 identity in `install.yaml`. If the package is private, provide a dedicated read-only registry
@@ -97,6 +100,7 @@ The exported document has this shape:
   "stack_slug": "example",
   "stack_url": "https://example.grafana.net",
   "stack_region": "prod-us-central-0",
+  "organization": "example-primary",
   "usage": "development",
   "change_reference": "CHANGE-EXAMPLE",
   "configuration_item_reference": "CONFIG-EXAMPLE",

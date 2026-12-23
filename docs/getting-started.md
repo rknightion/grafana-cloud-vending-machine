@@ -1,6 +1,8 @@
 ---
 title: Getting Started
 description: Prerequisites and the copy-edit-review-commit path to vending your first Grafana Cloud stack
+kind: guide
+reader: user
 ---
 
 # Getting Started
@@ -40,7 +42,7 @@ Before you begin, you need:
 
 ## Pinned versions
 
-Use the [installation version table and signature requirements](installation.md#status-and-pinned-versions). See [Migration and adoption](migration-1.0.md) for breaking schema changes across major releases and the supported adoption path.
+Use the [installation version table and signature requirements](installation.md#status-and-pinned-versions). See [Migration and adoption](migration-1.0.md) for breaking schema changes across major releases, and [Existing stacks](existing-stacks.md) for the supported adoption path.
 
 ## The copy-edit-review-commit path
 
