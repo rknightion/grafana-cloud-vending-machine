@@ -66,7 +66,7 @@ cp -R examples/catalog/minimal enabled/my-stack
 
 ### 3. Edit every placeholder
 
-At minimum, replace:
+Review every optional feature. At minimum, replace:
 
 - `metadata.name` and `spec.slug` — these must be identical, and Grafana Cloud stack slugs are
   globally unique.
@@ -119,7 +119,8 @@ authorized `Delete` value is a decommission intent only: it requires an exact pl
 authorization for the request namespace, name, Kubernetes UID, and immutable profile,
 the first reviewed request change, and a wait for `status.deletionReady=true`. Stage 2 removes
 dependent access claims and waits for their Kubernetes objects and finalizers to be gone while the
-Stack still exists; Stage 3 then removes the request.
+Stack still exists; Stage 3 then removes the request. Follow the
+[decommission runbook](governance.md#decommission-runbook).
 
 ### 4. Render and review
 
@@ -160,29 +161,6 @@ The request becomes `Ready` only when every currently desired composed resource 
 Rotating-token resources render one reconciliation after Grafana assigns the parent
 service-account or policy ID, so a brand-new request takes at least two reconciliation passes
 before its credentials exist.
-## Direct-apply command reference
-
-Copy the minimal catalog directory into `enabled/`, edit every placeholder, select a real Grafana Cloud region, and review every optional feature. Apply it directly for an evaluation:
-
-~~~bash
-cp -R examples/catalog/minimal enabled/my-stack
-kubectl apply -k enabled/my-stack
-~~~
-
-For GitOps, commit the enabled directory and let the ApplicationSet create one Argo CD Application for it.
-
-### 6. Observe reconciliation
-
-~~~bash
-kubectl get grafanacloudstackrequests -n grafana-vending
-kubectl describe grafanacloudstackrequest -n grafana-vending REPLACE_WITH_SLUG
-kubectl get managed -n grafana-vending
-kubectl get pushsecrets,externalsecrets -n grafana-vending
-kubectl get providerconfigs.grafana.m.crossplane.io -n grafana-vending
-~~~
-
-The request becomes Ready only when all currently desired composed resources report Ready. Rotating-token resources are intentionally rendered one reconciliation after Grafana assigns the parent service-account or policy ID.
-
 
 ## Next steps
 

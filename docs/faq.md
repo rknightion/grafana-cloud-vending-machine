@@ -50,15 +50,9 @@ Delete. Before approving any MR removal, prove required copies survive independe
 use them; see the [pinned-source explanation and Secret-retention proof](secrets.md#connection-secret-lifetime-and-removal-approval).
 `status.deletionReady=true` does not prove Secret retention.
 
-Decommissioning has three reviewed stages: first set `externalResources: Delete` and wait for
-`status.deletionArmed=true` followed by `status.deletionReady=true` (observed Stack
-`deleteProtection=false`, deletion-managed rotating tokens, plus finalized and currently synced
-credential PushSecrets); then remove dependent access claims and merge/sync until their
-Kubernetes objects and finalizers are gone while the Stack still exists; finally remove the request.
-The armed path deletes only the Stack, administrator service account/token, telemetry access
-policy/token, and administrator/telemetry credential documents. AWS Secrets Manager uses a 30-day
-recovery window by default for deleted `PushSecret` documents, and other backends must be checked
-for Delete support. See [Security → external-resource lifecycle](security.md#external-resource-lifecycle).
+Decommissioning has three reviewed stages: arm Delete, remove the dependent access claims, then
+remove the request. The [decommission runbook](governance.md#decommission-runbook) gives the checks
+for each stage and lists what Delete covers. See [Security → external-resource lifecycle](security.md#external-resource-lifecycle).
 
 The request's `spec.organization` and `spec.usage` are immutable and must be allowed by the
 platform-owned organization registry; generated documents use

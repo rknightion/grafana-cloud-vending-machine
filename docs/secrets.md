@@ -17,15 +17,20 @@ organization-level capabilities needed to manage stacks and their Cloud resource
 the external secret manager as JSON. Do not reuse one organization credential as a fallback for
 another.
 
+The credential owner in your environment supplies and rotates these credentials. This repository does
+not set their lifetime or automate their rotation.
+
 ```json
 {
   "cloud_access_policy_token": "REPLACE_SECURELY"
 }
 ```
 
-Use a separate credential path and Kubernetes Secret for each organization. Do not
-put the real token directly in a shell command, terminal history, CI variable dump, or Kubernetes
-manifest — use your secret-management workflow or a permission-restricted temporary file.
+The example expects one document per registry entry at
+`/platform/grafana-cloud/organizations/<organization>/credentials`. Use a separate credential path
+and Kubernetes Secret for each organization. Do not put the real token directly in a shell command,
+terminal history, CI variable dump, or Kubernetes manifest. Use your secret-management workflow, or
+the AWS CLI file input from a permission-restricted temporary file.
 
 `deploy/aws/secret-store-and-credentials.yaml` wires this in three pieces:
 
@@ -37,7 +42,9 @@ manifest — use your secret-management workflow or a permission-restricted temp
    retain the registry's ProviderConfig name because v2 managed resources resolve it locally.
 
 Repeat the example's `SecretStore` too when it is namespaced. Namespace RBAC should prevent request
-authors from reading the generated Secret directly.
+authors from reading the generated Secret directly. See
+[approved request credentials](configuration.md#approved-request-credentials) for the restrictions on
+Secret references that a request supplies.
 
 ## Rotating administrator token
 
@@ -158,6 +165,9 @@ and retained external credentials do not imply recoverable in-cluster bytes.
 
 ## SSO and incident profile secrets
 
+OAuth client secrets and SAML key material are always `LocalSecretKeySelector` or Secret
+references, never literal fields copied into a managed resource.
+
 `deploy/aws/optional-profile-secrets.yaml` provides the `ExternalSecret` shape for OAuth client
 secrets and the incident relay authorization value, each read from its own remote path under
 `/platform/grafana-cloud/profiles/<profile-name>`. These are intentionally excluded from
@@ -167,38 +177,10 @@ sync. See [SSO](sso.md) for how a request selects a profile.
 
 ## AWS permissions
 
-`deploy/aws/iam-policy.json` is the minimum policy shape for the example paths:
-
-```json
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Sid": "ReadVendingMachineInputsAndOutputs",
-      "Effect": "Allow",
-      "Action": ["secretsmanager:DescribeSecret", "secretsmanager:GetSecretValue"],
-      "Resource": ["arn:aws:secretsmanager:*:*:secret:/platform/grafana-cloud/*"]
-    },
-    {
-      "Sid": "CreateAndRotateVendingMachineOutputs",
-      "Effect": "Allow",
-      "Action": ["secretsmanager:CreateSecret", "secretsmanager:PutSecretValue", "secretsmanager:TagResource"],
-      "Resource": ["arn:aws:secretsmanager:*:*:secret:/platform/grafana-cloud/stacks/*"]
-    },
-    {
-      "Sid": "DeleteManagedVendingMachineOutputs",
-      "Effect": "Allow",
-      "Action": ["secretsmanager:DeleteSecret"],
-      "Resource": ["arn:aws:secretsmanager:*:*:secret:/platform/grafana-cloud/stacks/*"],
-      "Condition": {
-        "StringEquals": {
-          "secretsmanager:ResourceTag/grafana-cloud-vending-machine": "managed"
-        }
-      }
-    }
-  ]
-}
-```
+[`deploy/aws/iam-policy.json`](https://github.com/rknightion/grafana-cloud-vending-machine/blob/main/deploy/aws/iam-policy.json)
+is the minimum policy shape for the example paths. It allows reads under `/platform/grafana-cloud/`,
+writes to output documents under `/platform/grafana-cloud/stacks/`, and deletion of those documents
+only when they carry the managed tag.
 
 Attach it to the `external-secrets` ServiceAccount through the workload-identity mechanism for
 your cluster:
@@ -220,19 +202,23 @@ The example uses AWS Secrets Manager, not Systems Manager Parameter Store. The c
 function itself only emits `SecretStore` references, so another ESO provider can be substituted
 if it supports `ExternalSecret` and `PushSecret` with the required structured-value behaviour.
 
+Git Sync claims read from a separate store. A `GrafanaProvisioningConnection` author chooses the
+remote key, so the store's identity decides what the claim can read. Apply
+`deploy/aws/git-sync-secret-store.yaml` in each request namespace that uses Git Sync:
+
+1. Create one role for the namespace with `deploy/aws/git-sync-iam-policy.json`, changing the
+   namespace segment of the path. Do not grant it any `/platform/grafana-cloud/` path.
+2. Let the External Secrets controller identity assume that role, and set the role on the store. A
+   store without a role uses the controller's own identity and gives no separation.
+3. Keep Git Sync credentials for that namespace under
+   `/platform/grafana-git-sync/<namespace>/`.
+
 `PushSecret` uses retain behaviour by default. Removing an unarmed request therefore does not
 delete its external credential documents, but its MR-owned connection Secrets are garbage
 collected. Complete the [Secret-retention proof](#connection-secret-lifetime-and-removal-approval)
-before approving any MR removal. With an authorized
-`spec.lifecycle.externalResources: Delete`, the first reviewed stage only arms deletion; after
-`status.deletionReady=true` confirms the rotating tokens are deletion-managed and ESO has finalized
-and currently synced each enabled credential PushSecret. Stage 2 removes the dependent access claims and waits for their
-Kubernetes objects and finalizers to be gone while the Stack still exists. Stage 3 removes the
-request, after which ESO removes the administrator and telemetry documents. AWS Secrets
-Manager defaults to a 30-day recovery window for that deletion, and the supplied IAM policy includes
-tag-conditioned `DeleteSecret` on the output prefix. A platform operator using another backend must verify its
-`PushSecret` Delete support before authorizing this lifecycle. See [Architecture → decommission and access-claim ordering](architecture.md#decommission-and-access-claim-ordering)
-and the [decommission runbook](governance.md#decommission-runbook).
+before approving any MR removal. To delete the documents too, follow the
+[decommission runbook](governance.md#decommission-runbook) and see
+[Architecture → decommission and access-claim ordering](architecture.md#decommission-and-access-claim-ordering).
 
 ## Extra composition RBAC
 

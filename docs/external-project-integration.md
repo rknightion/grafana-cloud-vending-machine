@@ -240,23 +240,7 @@ with their managed-resource owners. Before approving any MR removal, complete
 the [Secret-retention proof](secrets.md#connection-secret-lifetime-and-removal-approval).
 External retention and deletion readiness are not proof of Secret survival. The
 only destructive route is the existing owner-authorised decommission path in
-[`docs/governance.md`](governance.md#decommission-runbook):
-
-1. A platform owner adds the exact request namespace, name, Kubernetes UID, and
-   immutable profile to platform-owned `deletionAuthorizations`.
-2. A first reviewed change sets `spec.lifecycle.externalResources: Delete`.
-   Wait for `status.deletionArmed=true` and then
-   `status.deletionReady=true`. Readiness requires observed
-   `deleteProtection=false`, prepared administrator and telemetry rotating
-   tokens, and current successful external-secret sync and finalizer state for
-   every enabled credential document.
-3. A second reviewed change removes dependent `GrafanaCustomRoleBinding`,
-   `GrafanaTeamAccess`, and `GrafanaContentAccessPolicy` claims and waits for
-   their Kubernetes objects and finalizers to disappear while the request and
-   Stack still exist.
-4. A third reviewed change removes the request from Git and verifies the
-   resulting external deletion. Stack-local content remains retain/orphan by
-   design.
+[`docs/governance.md`](governance.md#decommission-runbook).
 
 The source project CR cannot perform any of these stages. If its disappearance
 should eventually lead to decommission, that is a new, separately reviewed

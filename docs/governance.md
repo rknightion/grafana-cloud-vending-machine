@@ -13,7 +13,7 @@ Platform policy lives in Composition input. Request authors select approved name
 
 `spec.maximumTokenLifetime` in the platform Composition input is mandatory. Missing, malformed, zero, negative or sub-second values fail closed. The administrator, Fleet Management and telemetry rotating tokens use the lesser of the standard 30-day request and the platform ceiling. The seven-day early rotation window is shortened when needed to remain strictly inside that lifetime. Each provider-observed expiry appears in `status.tokenExpiries.administrator`, `fleetManagement` or `telemetryPublisher`; a timestamp is absent until the provider supplies it. These are observed expiries, not predicted rotation times.
 
-`spec.tokenUseNetworkProfiles` selects `allowedSubnets` using the stack's immutable profile. It applies to the Fleet Management and telemetry Cloud access policies. If the profile has no subnet list, no `conditions` block is emitted. An explicitly empty subnet list is rejected so a mistaken restriction cannot silently become unrestricted token use. Request authors cannot pass CIDRs through the stack API. This restricts where those tokens may be used from. It does not filter inbound traffic to a Grafana stack and does not add a subnet condition to the Grafana administrator service-account token.
+`spec.tokenUseNetworkProfiles` selects `allowedSubnets` using the stack's immutable profile. It applies to the Fleet Management and telemetry Cloud access policies. If the profile has no subnet list, no `conditions` block is emitted. An explicitly empty subnet list is rejected so a mistaken restriction cannot silently become unrestricted token use. Request authors cannot pass CIDRs through the stack API. This restricts where those tokens may be used from. It does not filter inbound traffic to a Grafana stack and does not add a subnet condition to the Grafana administrator service-account token. No inbound stack IP-filtering mechanism was identified.
 
 ## Golden SLO
 
@@ -90,7 +90,7 @@ chain, verify consumer handoff and expiry/rotation, and rehearse survival after 
 Stop if required retention is unproven. The same proof applies before Stage 3 of controlled Delete;
 record intentionally destroyed copies separately. `status.deletionReady=true` is not that proof.
 
-An actual deletion has three reviewed Git stages. It is not a one-command path. Approved sandbox expiry can delay Stage 1 arming until the effective deadline; it never executes Stages 2 or 3. See [Governance](governance.md#sandbox-expiry-uses-the-reviewed-deletion-path).
+An actual deletion has three reviewed Git stages. It is not a one-command path. Approved sandbox expiry can delay Stage 1 arming until the effective deadline; it never executes Stages 2 or 3. See [sandbox expiry](#sandbox-expiry-uses-the-reviewed-deletion-path).
 
 ### Review 1: arm deletion
 
@@ -137,18 +137,6 @@ An actual deletion has three reviewed Git stages. It is not a one-command path. 
 This repository intentionally contains no one-command destructive path. If the request is pruned
 without first being armed and ready, the default Retain behaviour applies and external resources
 are orphaned.
-
-## Topology and retention reference
-
-This reference covers token lifetime ceilings and token-use subnet profiles, golden SLO handoff, bounded k6 and Synthetic Monitoring vending, explicit promotion ladders, creation-time retention classes, and the enforced SCIM exclusion. Both shared-stack access slices and stack-per-tenant deployments are intentional topologies. Product credentials use identity-bound bootstrap exchanges; provider readiness is not live product proof.
-
-
-Token-use subnet profiles restrict where Fleet Management and telemetry policy tokens may be used from. They are not inbound Grafana stack filtering; no inbound stack IP-filtering mechanism was identified. The administrator service-account token has no equivalent conditions field.
-
-Shared stacks centralize operations and isolate tenants through teams, folders, RBAC, datasource permissions and LBAC. Separate stacks provide independent lifecycles and complete departmental isolation, with duplicated configuration and stack-cap costs. Both are supported deliberately. Ladders require one organization and immutable region/rung identities. Free plans allow one stack and self-service paid plans three; larger ladders need a negotiated cap. Multi-stack datasources require one region and were capped at ten stacks in preview. Promotion direction is explicit and never causes a region replacement.
-
-Retention classes select durable collector fan-out at creation; they do not set retention periods. Logs export forwards a rolling window of roughly seven to thirty days. Logs retention can be changed through a self-serve API in thirty-day multiples up to one year, while shorter periods require a support request; this Composition does not reconcile that API. Metrics and traces have no self-serve retention API, and no equivalent bulk export was found. Stack deletion is permanent, so decommission cannot recover telemetry that was never forwarded.
-
 
 ## Adaptive products: deliberately out of scope
 

@@ -116,13 +116,8 @@ kubectl get grafanacloudstackrequest -n grafana-vending <slug> -o yaml
 `deleteProtection=false` and ESO has finalized and successfully synced every enabled credential
 PushSecret at its current generation. Arming itself never deletes anything.
 
-**Fix.** If destruction is approved, follow the [decommission runbook](governance.md#decommission-runbook). It uses
-three reviewed stages: first arm Delete and wait for readiness; then remove dependent access claims,
-merge or sync, and wait until their Kubernetes objects and finalizers are gone while the Stack still
-exists; finally remove the request. Armed Delete affects only the Stack, administrator service
-account/token, telemetry access policy/token, and administrator/telemetry credential documents. AWS
-Secrets Manager uses a 30-day recovery window by default for deleted `PushSecret` documents, and
-another backend must be checked for Delete support.
+**Fix.** If destruction is approved, follow the
+[decommission runbook](governance.md#decommission-runbook).
 
 ## A stack consumer never produces a token
 
@@ -165,38 +160,25 @@ the ordered [full ownership transfer](existing-stacks.md#transfer-full-stack-own
 
 ## Running the validation gate
 
-Run the complete local gate before opening a change:
+Run the complete local gate before opening a change. It needs the pinned envtest assets, so run
+`just envtest` first and export the `KUBEBUILDER_ASSETS` path it prints.
 
 ```bash
 just check
 ```
 
-It performs public-release scanning, Go formatting and module consistency checks, race-enabled
-unit tests with coverage, `go vet`, YAML syntax parsing, and Kustomize rendering for the
-platform, AWS examples, and comprehensive catalog base. See
-[Security → public-release scanning](security.md#public-release-scanning) for what the scan
-itself covers.
-
-## Validation
-
-Run the complete local gate:
-
-~~~bash
-just check
-~~~
-
 It performs:
 
-- public-release scanning of the working tree and reachable Git history for source identifiers, credential prefixes, private keys, local paths, private endpoints, account IDs, JWT-like values, Kubernetes Secret manifests, sensitive file names, and tracked archives/key containers;
-- Go formatting and module consistency checks;
-- race-enabled unit tests with coverage;
+- [public-release scanning](security.md#public-release-scanning);
+- repository consistency checks on the platform manifests, examples and documentation;
+- Go formatting, linting, dead-code and module consistency checks;
+- race-enabled tests with coverage, including admission tests against an envtest API server;
 - go vet;
 - YAML syntax parsing;
-- Kustomize rendering for the platform, AWS examples, and comprehensive catalog base.
+- Kustomize rendering for the platform, AWS examples, and every catalog example.
 
 The unit tests pin the desired-resource contracts, deterministic external identities, gating behavior for observed IDs, rotating-token parameters, least-privilege scopes, output-document shape, reconciliation modes, OAuth and SAML rendering, SSO Secret references, incident resources, the pinned Role initializer workaround, Team membership, administration and preferences, three-segment custom and fixed-role assignments, whole-target content ACLs, and safe composite status.
 
-Before making the repository public, also review repository settings, issues, workflow logs, releases, packages, and commit-author metadata. The automated history scan covers reachable local Git objects, but it cannot inspect deleted remote refs or external artifacts that are no longer present in a checkout.
 ## Known limitations
 
 ### Permanently refused provider request shapes
@@ -231,7 +213,8 @@ remove all residue afterwards. Kubernetes server-side dry run does not make a ve
   three reviewed stages and a readiness wait.
 - It does not provision Kubernetes, AWS infrastructure, DNS, identity providers, or incident relays.
 - It uses generic starter dashboards rather than a full observability content library.
-- Report, Enterprise, OnCall, plugin, and other resources require the relevant Grafana Cloud capabilities.
+- Report, Enterprise, OnCall, plugin, and other resources require the relevant Grafana Cloud
+  capabilities and entitlements.
 - SSO profiles are examples and must be replaced with reviewed identity settings.
 - Built-in Viewer, Editor, and Admin definitions cannot be globally rewritten through the current provider; use SSO mapping, fixed/custom roles, and content ACLs.
 - Fixed role UIDs and available RBAC actions vary by Grafana version, edition, and entitlement; inventory and test them before assignment.
@@ -242,7 +225,8 @@ remove all residue afterwards. Kubernetes server-side dry run does not make a ve
 - This is Grafana Cloud only; self-managed Grafana feature toggles and deployment variants are not
   supported.
 - Adaptive Metrics, Logs, Traces, and Profiles are deliberately out of scope. Use the UI and
-  ticket-based routes until a separately designed module is adopted.
+  ticket-based routes until a separately designed module is adopted. The API exposes no
+  adaptive-product configuration.
 - Datasource LBAC requires Grafana 11.5 or later, a Cloud or Enterprise entitlement, basic auth,
   and governance of inherited/fixed/independently managed grants that can bypass its rules.
 - Fleet usage groups are UI-only and Advanced-tier. Agent Observability plugin availability and

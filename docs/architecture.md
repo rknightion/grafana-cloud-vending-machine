@@ -197,14 +197,9 @@ is not proof of Secret survival or consumer handoff.
 New access claims fail closed as soon as deletion is armed or the stack request is terminating.
 Already-observed access children remain desired until their claims are deliberately removed in Stage 2.
 
-Armed Delete covers the Stack, its administrator service account/token, the telemetry access
-policy/token, and administrator/telemetry `PushSecret` documents. Stack-local Grafana content stays
-retain/orphan because Stack deletion destroys it. AWS Secrets Manager uses a 30-day recovery window
-by default for deleted `PushSecret` documents; the supplied IAM policy permits `DeleteSecret` only
-for output documents carrying the function's stable `grafana-cloud-vending-machine: managed`
-tag. Other backends must be checked for `PushSecret` Delete support. See the
-[decommission runbook](governance.md#decommission-runbook)
-for the complete sequence.
+Stack-local Grafana content stays retain/orphan because Stack deletion destroys it. The
+[decommission runbook](governance.md#decommission-runbook) lists what Delete covers and gives the
+complete sequence.
 
 ## Baseline and optional resources
 
