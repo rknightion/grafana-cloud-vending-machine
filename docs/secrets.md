@@ -90,7 +90,7 @@ The exported document has this shape:
 The generated token comes from the connection Secret at reconciliation time; it is never
 embedded in rendered YAML.
 
-Both administrator and telemetry documents use the identity path
+The administrator, telemetry and Fleet Management documents all sit under the identity path
 `{outputSecretPrefix}/{organization}/{usage}/{slug}`. `spec.organization` and `spec.usage` are
 immutable and must resolve in the platform-owned organization registry, so a request cannot silently
 move future documents to a new organization or usage path while orphaning documents at the old path.
@@ -110,6 +110,10 @@ A separate `PushSecret` publishes the token and policy metadata under
 `{outputSecretPrefix}/{organization}/{usage}/{slug}/telemetry-publisher`. The immutable,
 platform-owned organization and usage segments keep this external identity stable. Workloads should
 use this token for telemetry and never receive the administrator token.
+
+Every stack also gets a Fleet Management credential with its own access policy (`fleet-management:read`
+and `fleet-management:write`) and rotating token. It is published under
+`{outputSecretPrefix}/{organization}/{usage}/{slug}/fleet-management`.
 
 Static `StackServiceAccountToken`, `AccessPolicyToken`, and `ServiceAccountToken` resources
 remain available in the upstream provider but are deliberately not used here — their rotating

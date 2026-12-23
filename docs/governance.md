@@ -107,7 +107,7 @@ An actual deletion has three reviewed Git stages. It is not a one-command path. 
    only; it does not delete anything.
 4. After reconciliation, confirm `status.deletionArmed=true`. Wait for
    `status.deletionReady=true`; this means observed provider state reports the Stack's
-   `deleteProtection=false` and ESO has installed its deletion finalizer and successfully synced
+   `deleteProtection=false`, the rotating tokens are deletion-managed, and ESO has installed its deletion finalizer and successfully synced
    each enabled external credential document at the current generation. Do not proceed on desired
    specs or a stale Ready condition alone. New access claims fail closed as soon as deletion is
    armed; already-observed access children remain managed until Stage 2 removes their claims.
@@ -125,8 +125,9 @@ An actual deletion has three reviewed Git stages. It is not a one-command path. 
    dependent access claims and their finalizers have cleared and the required Secret-retention and
    consumer-handoff evidence has been reviewed. Without that evidence, stop before removing any MR.
 2. Let Crossplane and ESO reconcile the armed deletion. The Delete mode covers only the Stack, its
-   administrator service account and token, the telemetry access policy and token, and the
-   administrator and telemetry `PushSecret` documents. Stack-local Grafana content remains
+   administrator service account and token, the telemetry access policy and token, the Fleet
+   Management access policy and token, and the administrator, telemetry and Fleet Management
+   `PushSecret` documents. Stack-local Grafana content remains
    retain/orphan because Stack deletion destroys it.
 3. Verify the external deletion result, external credential-document outcome, and in-cluster Secret
    outcome (required copies retained, intentionally destroyed copies absent). AWS Secrets Manager
