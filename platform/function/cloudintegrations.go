@@ -191,15 +191,15 @@ func renderCloudIntegrations(xr map[string]any, observed map[resource.Name]resou
 			)
 		}
 	}
-	status := &resource.Composite{Resource: composite.New()}
-	status.Resource.SetUnstructuredContent(map[string]any{"status": map[string]any{
+	status := composite.New()
+	status.SetUnstructuredContent(map[string]any{"status": map[string]any{
 		"budget": map[string]any{
 			"requestedJobs":            len(jobs),
 			"maxJobs":                  profile.budget.maxJobs,
 			"minScrapeIntervalSeconds": profile.budget.minScrapeIntervalSeconds,
 		},
 	}})
-	config[cloudIntegrationStatusKey] = status
+	config[cloudIntegrationStatusKey] = &resource.Composite{Resource: status}
 	return desired, nil
 }
 
