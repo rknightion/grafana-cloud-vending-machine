@@ -534,6 +534,8 @@ now requires `httpHeadersSecretRef` or `secureJsonDataEncodedSecretRef` in the s
 Ask the platform owner to approve each referenced Secret for the request namespace and HTTPS
 host (including any port) in [`approvedCredentials`](../configuration.md#approved-request-credentials).
 Add the reference alongside the URL, or omit the URL if the request does not manage it.
+If both references are present, each needs approval. An unapproved reference or a URL without
+either reference makes the renderer refuse the request and stops reconciliation of its children.
 Requests without a connection need no change.
 
 ### `GrafanaProvisioningConnection`
@@ -559,9 +561,13 @@ removes the composed child but the standard policy does not request external Del
 ### Role safety
 
 `GrafanaCustomRoleBinding` and `GrafanaTeamAccess` wait for the referenced stack's profile
-before rendering custom roles and their assignments. They filter the exact
+before rendering custom roles and their assignments. If the stack lookup returns no match and a
+custom role or its assignment already exists, reconciliation stops to preserve the existing
+composed resources. Check that `spec.stackRef.name` names the stack request in the same namespace.
+They filter the exact
 `dashboards.public:write` action from custom roles unless the referenced stack's platform-owned
-profile is in `publicDashboardProfiles`; request authors cannot grant that exception. The same rule
+profile is in `publicDashboardProfiles`; request authors cannot grant that exception. If filtering
+leaves a role with no permissions, the renderer refuses the request. The same rule
 refuses the fixed role that grants this action, `fixed:dashboards.public:writer` (UID
 `fixed_f_GHHRBciaqESXfGz2oCcooqHxs`). Other
 [fixed roles](https://grafana.com/docs/grafana/latest/administration/roles-and-permissions/access-control/rbac-fixed-basic-role-definitions/)
