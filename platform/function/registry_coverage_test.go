@@ -98,6 +98,20 @@ type sourceFile struct {
 	fset *token.FileSet
 }
 
+func TestRegistrySourceDiscoveryRoot(t *testing.T) {
+	repo := coverageRepositoryRoot(t)
+	if !filepath.IsAbs(repo) {
+		t.Fatalf("coverageRepositoryRoot() = %q, want an absolute filesystem path", repo)
+	}
+	if _, err := os.Stat(filepath.Join(repo, "platform", "function", "go.mod")); err != nil {
+		t.Fatalf("repository root %q missing platform/function/go.mod: %v", repo, err)
+	}
+	sources := parseFunctionSources(t, filepath.Join(repo, "platform", "function"))
+	if _, ok := sources["fn.go"]; !ok {
+		t.Fatal("parseFunctionSources did not discover fn.go")
+	}
+}
+
 func coverageRepositoryRoot(t *testing.T) string {
 	t.Helper()
 	_, file, _, ok := runtime.Caller(0)
