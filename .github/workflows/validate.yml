@@ -35,18 +35,34 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y ripgrep
 
       - name: Set up Go
+        id: setup-go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: platform/function/go.mod
           cache-dependency-path: platform/function/go.sum
-          # This workflow's -race test run inflates the setup-go cache to
-          # ~690MB. Writing it from every pull_request run, on top of
-          # publish-function.yml's own cache, is what pushed the repository
-          # past its 10GB Actions cache cap. Only the default branch writes;
-          # go-version-file keeps the cache key identical to
-          # publish-function.yml's so the two workflows share one entry
-          # instead of two.
+          # A race-build cache is about 690 MB. Only main writes it; the publication workflow shares this key.
           cache: ${{ github.event_name != 'pull_request' }}
+
+      - name: Resolve the main Go cache key
+        if: github.event_name == 'pull_request'
+        id: go-cache
+        shell: bash
+        env:
+          GO_VERSION: ${{ steps.setup-go.outputs.go-version }}
+          DEPENDENCY_HASH: ${{ hashFiles('platform/function/go.sum') }}
+        run: |
+          # Match the pinned setup-go action's cache-restore.ts on Linux.
+          printf 'key=setup-go-%s-%s-%s-go-%s-%s\n' \
+            "$RUNNER_OS" "${RUNNER_ARCH,,}" "${ImageOS:-undefined}" "$GO_VERSION" "$DEPENDENCY_HASH" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Go cache without saving
+        if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          key: ${{ steps.go-cache.outputs.key }}
+          path: |
+            ${{ steps.setup-go.outputs.GOMODCACHE }}
+            ${{ steps.setup-go.outputs.GOCACHE }}
 
       - name: Set up just
         uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
@@ -137,6 +153,45 @@ jobs:
       - name: Run spec-check
         run: just spec-check
 
+  function-changes:
+    name: Detect function package changes
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
+    steps:
+      - name: Check out pull request merge commit and its parents
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Check changes against the base parent
+        id: diff
+        shell: bash
+        run: |
+          # A rename away from a build input still removes that input.
+          files=$(git diff --name-only --no-renames HEAD^1 HEAD -- \
+            ':(glob)platform/function/*.go' ':(exclude,glob)platform/function/*_test.go' \
+            platform/function/go.mod platform/function/go.sum \
+            platform/function/Dockerfile platform/function/.dockerignore platform/function/package/ \
+            .github/workflows/build-function-package.yml .github/workflows/publish-function.yml \
+            .github/workflows/validate.yml)
+          if [[ -n "$files" ]]; then
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'changed=false' >> "$GITHUB_OUTPUT"
+          fi
+
+  function-package:
+    name: Verify function packages
+    needs: function-changes
+    if: github.event_name == 'pull_request' && needs.function-changes.outputs.changed == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/build-function-package.yml
+
   # zizmor fails a pull request on any finding (enforce); push runs upload SARIF instead.
   zizmor:
     permissions:
@@ -175,7 +230,7 @@ jobs:
     name: ci-success
     runs-on: ubuntu-26.04
     if: always()
-    needs: [validate, zizmor, actionlint, dependency-review, privacy-sweep]
+    needs: [validate, function-changes, function-package, zizmor, actionlint, dependency-review, privacy-sweep]
     timeout-minutes: 5
     # contents/pull-requests read: the folded backlog freeze step below lists the pull request's files.
     permissions:
@@ -199,6 +254,9 @@ jobs:
           ACTIONLINT: ${{ needs.actionlint.result }}
           DEPENDENCY_REVIEW: ${{ needs.dependency-review.result }}
           PRIVACY_SWEEP: ${{ needs.privacy-sweep.result }}
+          FUNCTION_CHANGES: ${{ needs.function-changes.result }}
+          FUNCTION_CHANGED: ${{ needs.function-changes.outputs.changed }}
+          FUNCTION_PACKAGE: ${{ needs.function-package.result }}
         run: |
           if [[ "$VALIDATE" != "success" || "$ZIZMOR" != "success" ]]; then
             echo "validate: ${VALIDATE}, zizmor: ${ZIZMOR}; both must pass"
@@ -210,6 +268,22 @@ jobs:
           fi
           if [[ "$ACTIONLINT" != "$expected" || "$DEPENDENCY_REVIEW" != "$expected" || "$PRIVACY_SWEEP" != "$expected" ]]; then
             echo "actionlint: ${ACTIONLINT}, dependency-review: ${DEPENDENCY_REVIEW}, privacy-sweep: ${PRIVACY_SWEEP}; each must be ${expected} on ${EVENT}"
+            exit 1
+          fi
+          if [[ "$FUNCTION_CHANGES" != "$expected" ]]; then
+            echo "function-changes: ${FUNCTION_CHANGES}; expected ${expected} on ${EVENT}"
+            exit 1
+          fi
+          expected_package=skipped
+          if [[ "$EVENT" == "pull_request" ]]; then
+            case "$FUNCTION_CHANGED" in
+              true) expected_package=success ;;
+              false) ;;
+              *) echo "function-changes did not report whether package inputs changed"; exit 1 ;;
+            esac
+          fi
+          if [[ "$FUNCTION_PACKAGE" != "$expected_package" ]]; then
+            echo "function-package: ${FUNCTION_PACKAGE}; expected ${expected_package} on ${EVENT}"
             exit 1
           fi
       # The Backlog.md board is retired: issues are the queue. A pull request may delete files under
