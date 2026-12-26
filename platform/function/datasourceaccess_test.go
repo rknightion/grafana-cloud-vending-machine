@@ -125,6 +125,20 @@ func TestDatasourceAccessRefusesUnsupportedAuthentication(t *testing.T) {
 	}
 }
 
+func TestDatasourceAccessURLApproval(t *testing.T) {
+	claim := datasourceAccessClaim()
+	datasource := claim["spec"].(map[string]any)["datasource"].(map[string]any)
+	datasource["connection"] = map[string]any{"url": "https://new.example.invalid/api"}
+	observed := map[string]*fnv1.Resource{
+		"datasource": observedResource(`{"spec":{"forProvider":{"uid":"shared-metrics","url":"https://metrics.example.invalid/api","httpHeadersSecretRef":{"name":"metrics"}}}}`),
+	}
+	stack := requiredStackResource("teamdemo01", "grafana-vending", "True")
+	rsp := callFunctionWithRequiredResources(t, mustJSON(claim), observed, stack, requiredResourceCapabilities())
+	if fatal := fatalResult(rsp); !strings.Contains(fatal, "connection.url") || len(rsp.GetDesired().GetResources()) != 0 {
+		t.Fatalf("want connection.url refusal and no children, got fatal %q and %d children", fatal, len(rsp.GetDesired().GetResources()))
+	}
+}
+
 func TestDatasourceAccessGatesChildrenOnTheReferencedStack(t *testing.T) {
 	claim := mustJSON(datasourceAccessClaim())
 	unresolved := callFunctionWithRequiredResources(t, claim, nil, nil, requiredResourceCapabilities())
