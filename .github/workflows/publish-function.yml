@@ -19,9 +19,10 @@ permissions:
   contents: read
 
 concurrency:
-  # Pull requests verify packages under validate.yml's per-PR group.
-  group: grafana-vending-function-publication
-  cancel-in-progress: false
+  # Scope per ref so distinct PRs, branches, and tags never queue together;
+  # only cancel superseded runs on pull_request events.
+  group: grafana-vending-function-publication-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CROSSPLANE_VERSION: v2.3.4
