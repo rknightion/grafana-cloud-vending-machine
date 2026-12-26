@@ -66,8 +66,10 @@ The core product is platform/. Everything under deploy/ is an example integratio
 The primary API is `GrafanaCloudStackRequest`. It is namespaced so teams or environments can be
 separated with Kubernetes namespaces and RBAC. It supports Grafana Cloud only. A stack has one
 immutable `spec.organization`, but one installation can serve several registered organizations.
-Three access APIs and seven specialist APIs sit beside it; see [Request Schema Reference](reference/request-schema.md)
-for each field, activation boundary, and limitation.
+Separate access and specialist APIs sit beside the stack request. See the
+[provider capability and ownership table](#complete-provider-surface-and-ownership-boundaries)
+for what each API manages, and the [request schema reference](reference/request-schema.md) for
+fields, activation boundaries, and limitations.
 
 The XRD uses `defaultCompositionUpdatePolicy: Automatic` and an `enforcedCompositionRef`.
 Existing requests therefore move to the latest Composition revision automatically after a

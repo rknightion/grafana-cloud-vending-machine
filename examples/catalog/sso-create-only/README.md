@@ -11,7 +11,7 @@ Use this example to initialize an OAuth/OIDC integration from platform policy an
 
 ## Values to replace
 
-- Replace `platform.example.org`, every `replacewithunique03` occurrence, the region, usage, profile, and display name. In the reference, `usage` must be the immutable platform vocabulary `development` or `production` and forms part of `{outputSecretPrefix}/{region}/{usage}/{slug}`.
+- Replace `platform.example.org`, every `replacewithunique03` occurrence, the region, usage, profile, and display name. In the reference, `usage` must be the immutable platform vocabulary `development` or `production` and forms part of `{outputSecretPrefix}/{organization}/{usage}/{slug}`.
 - Replace `example-oidc` with an approved Composition profile name; do not place OAuth endpoints or client secrets in the request.
 
 With the default `Retain` lifecycle, removing this request orphans external resources. A platform-
