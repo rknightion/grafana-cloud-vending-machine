@@ -10,7 +10,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -98,13 +97,37 @@ type sourceFile struct {
 	fset *token.FileSet
 }
 
+func TestRegistrySourceDiscoveryRoot(t *testing.T) {
+	repo := coverageRepositoryRoot(t)
+	if !filepath.IsAbs(repo) {
+		t.Fatalf("coverageRepositoryRoot() = %q, want an absolute filesystem path", repo)
+	}
+	if _, err := os.Stat(filepath.Join(repo, "platform", "function", "go.mod")); err != nil {
+		t.Fatalf("repository root %q missing platform/function/go.mod: %v", repo, err)
+	}
+	sources := parseFunctionSources(t, filepath.Join(repo, "platform", "function"))
+	if _, ok := sources["fn.go"]; !ok {
+		t.Fatal("parseFunctionSources did not discover fn.go")
+	}
+}
+
 func coverageRepositoryRoot(t *testing.T) string {
 	t.Helper()
-	_, file, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("cannot locate registry coverage test")
+	wd, err := os.Getwd()
+	if err != nil {
+		t.Fatalf("locate working directory: %v", err)
 	}
-	return filepath.Clean(filepath.Join(filepath.Dir(file), "..", ".."))
+	dir := filepath.Clean(wd)
+	for {
+		if _, err := os.Stat(filepath.Join(dir, "platform", "function", "go.mod")); err == nil {
+			return dir
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			t.Fatalf("cannot locate repository root from %s", wd)
+		}
+		dir = parent
+	}
 }
 
 func parseFunctionSources(t *testing.T, directory string) map[string]sourceFile {
