@@ -18,6 +18,8 @@ reports, plugins, incident relay resources, teams, roles, and content access. Th
 `enabled/` directory starts empty, so copying or installing this repository cannot create a stack
 until a user copies an inert catalog example, edits it, reviews the render, and commits the request.
 
+<!-- Draft CI control: documentation only. -->
+
 > `platform.example.org` is a documentation placeholder. Before adopting this API, follow the
 > [API group replacement checklist](docs/configuration.md#replace-the-api-group), including the
 > admission policy match rules.
