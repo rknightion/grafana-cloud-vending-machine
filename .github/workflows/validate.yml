@@ -35,18 +35,34 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y ripgrep
 
       - name: Set up Go
+        id: setup-go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: platform/function/go.mod
           cache-dependency-path: platform/function/go.sum
-          # This workflow's -race test run inflates the setup-go cache to
-          # ~690MB. Writing it from every pull_request run, on top of
-          # publish-function.yml's own cache, is what pushed the repository
-          # past its 10GB Actions cache cap. Only the default branch writes;
-          # go-version-file keeps the cache key identical to
-          # publish-function.yml's so the two workflows share one entry
-          # instead of two.
+          # A race-build cache is about 690 MB. Only main writes it; the publication workflow shares this key.
           cache: ${{ github.event_name != 'pull_request' }}
+
+      - name: Resolve the main Go cache key
+        if: github.event_name == 'pull_request'
+        id: go-cache
+        shell: bash
+        env:
+          GO_VERSION: ${{ steps.setup-go.outputs.go-version }}
+          DEPENDENCY_HASH: ${{ hashFiles('platform/function/go.sum') }}
+        run: |
+          # Match the pinned setup-go action's cache-restore.ts on Linux.
+          printf 'key=setup-go-%s-%s-%s-go-%s-%s\n' \
+            "$RUNNER_OS" "${RUNNER_ARCH,,}" "${ImageOS:-undefined}" "$GO_VERSION" "$DEPENDENCY_HASH" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Go cache without saving
+        if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          key: ${{ steps.go-cache.outputs.key }}
+          path: |
+            ${{ steps.setup-go.outputs.GOMODCACHE }}
+            ${{ steps.setup-go.outputs.GOCACHE }}
 
       - name: Set up just
         uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
