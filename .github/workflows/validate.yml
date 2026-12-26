@@ -29,7 +29,7 @@ jobs:
           persist-credentials: false
 
       - name: Check the docs
-        uses: rknightion/.github/.github/actions/docs-check@28aeb18a5e015f3a2df873d98bcd2e79659a0ee4 # v1.65.3
+        uses: rknightion/.github/.github/actions/docs-check@565a17310d5329160c7fcedacd5c4e1006db71b3 # v1.67.1
 
       - name: Install ripgrep
         run: sudo apt-get update && sudo apt-get install -y ripgrep
@@ -143,7 +143,7 @@ jobs:
       contents: read
       security-events: write
       actions: read
-    uses: rknightion/.github/.github/workflows/zizmor.yml@28aeb18a5e015f3a2df873d98bcd2e79659a0ee4 # v1.65.3
+    uses: rknightion/.github/.github/workflows/zizmor.yml@565a17310d5329160c7fcedacd5c4e1006db71b3 # v1.67.1
     with:
       enforce: true
 
@@ -151,7 +151,7 @@ jobs:
     if: github.event_name == 'pull_request'
     permissions:
       contents: read
-    uses: rknightion/.github/.github/workflows/actionlint.yml@257cc4ef4873e83d71b3f6b764a94ced14d95bc9 # v1.65.1
+    uses: rknightion/.github/.github/workflows/actionlint.yml@565a17310d5329160c7fcedacd5c4e1006db71b3 # v1.67.1
 
   dependency-review:
     if: github.event_name == 'pull_request'
@@ -159,7 +159,7 @@ jobs:
       contents: read
       # The reusable posts a failure summary for same-repository pull requests only.
       pull-requests: write
-    uses: rknightion/.github/.github/workflows/dependency-review.yml@257cc4ef4873e83d71b3f6b764a94ced14d95bc9 # v1.65.1
+    uses: rknightion/.github/.github/workflows/dependency-review.yml@565a17310d5329160c7fcedacd5c4e1006db71b3 # v1.67.1
 
   # The lines a pull request adds carry no identifier, email address, public address or credential
   # shape. The reusable fails on any event but pull_request. Check run: `privacy-sweep / Privacy sweep`.
@@ -167,7 +167,7 @@ jobs:
     if: github.event_name == 'pull_request'
     permissions:
       contents: read
-    uses: rknightion/.github/.github/workflows/privacy-sweep.yml@28aeb18a5e015f3a2df873d98bcd2e79659a0ee4 # v1.65.3
+    uses: rknightion/.github/.github/workflows/privacy-sweep.yml@565a17310d5329160c7fcedacd5c4e1006db71b3 # v1.67.1
 
   # Single aggregator the branch ruleset gates. Keeping the ruleset pinned to one
   # check means the job list above can change without touching branch protection.
