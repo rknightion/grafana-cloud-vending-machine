@@ -940,8 +940,28 @@ func desiredStackStatus(xr map[string]any, observed map[resource.Name]resource.O
 	administratorTokenPrepared := observedRotatingTokenDeletionPrepared(observed, "stack-token")
 	fleetTokenPrepared := observedRotatingTokenDeletionPrepared(observed, "fleet-management-token")
 	telemetryTokenPrepared := !telemetryAccessEnabled(spec) || observedRotatingTokenDeletionPrepared(observed, "telemetry-token")
+	blockers := []any{}
+	for _, check := range []struct {
+		failed bool
+		reason string
+	}{
+		{!deletionArmed, "DeletionNotArmed"},
+		{!protectionObserved, "StackDeleteProtectionNotObserved"},
+		{protectionObserved && deleteProtection, "StackDeleteProtectionEnabled"},
+		{!administratorTokenPrepared, "AdministratorTokenNotPrepared"},
+		{!fleetTokenPrepared, "FleetManagementTokenNotPrepared"},
+		{!telemetryTokenPrepared, "TelemetryTokenNotPrepared"},
+		{!credentialsPrepared, "AdministratorPushSecretNotPrepared"},
+		{!fleetCredentialsPrepared, "FleetManagementPushSecretNotPrepared"},
+		{!telemetryPrepared, "TelemetryPushSecretNotPrepared"},
+	} {
+		if check.failed {
+			blockers = append(blockers, check.reason)
+		}
+	}
 	status["deletionArmed"] = deletionArmed
-	status["deletionReady"] = deletionArmed && protectionObserved && !deleteProtection && administratorTokenPrepared && fleetTokenPrepared && telemetryTokenPrepared && credentialsPrepared && fleetCredentialsPrepared && telemetryPrepared
+	status["deletionReady"] = len(blockers) == 0
+	status["deletionBlockingChecks"] = blockers
 	stack := map[string]any{}
 	if id := observedString(observed, "stack", "status.atProvider.id"); id != "" {
 		stack["id"] = id
