@@ -10,7 +10,7 @@ reader: user
 !!! warning "`platform.example.org` is a documentation placeholder"
     Choose an API group under a domain you control. Before adopting the platform, follow the
     [API group replacement checklist](configuration.md#replace-the-api-group), including the
-    admission policy match rules.
+    admission policy match rules. No group-specific function build is needed.
 
 ## Prerequisites
 

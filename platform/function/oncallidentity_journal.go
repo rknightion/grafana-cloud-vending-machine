@@ -78,6 +78,7 @@ type onCallStableEdit struct {
 }
 
 type onCallJournal struct {
+	ownerAPIVersion     string                     // Taken from the observed composite, never persisted in status.
 	Version             string                     `json:"version"`
 	OwnerUID            string                     `json:"ownerUID"`
 	Name                string                     `json:"name"`
@@ -210,6 +211,7 @@ func onCallDecodeJournal(xr map[string]any) (*onCallJournal, error) {
 	if err := onCallValidateJournal(j); err != nil {
 		return nil, err
 	}
+	j.ownerAPIVersion, _ = xr["apiVersion"].(string)
 	return j, nil
 }
 
