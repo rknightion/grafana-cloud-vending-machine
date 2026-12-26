@@ -1404,6 +1404,61 @@ func TestAccessClaimsRequestTheirReferencedStack(t *testing.T) {
 	}
 }
 
+func TestReferencedStackWaitConditions(t *testing.T) {
+	for _, claim := range []struct{ kind, document string }{
+		{"GrafanaTeamAccess", accessClaims()["GrafanaTeamAccess"]},
+		{"GrafanaCloudIntegrations", mustJSON(cloudIntegrationClaim())},
+	} {
+		t.Run(claim.kind, func(t *testing.T) {
+			for _, tc := range []struct {
+				name     string
+				required *fnv1.Resources
+				reason   string
+			}{
+				{"lookup pending", nil, "StackLookupPending"},
+				{"missing", &fnv1.Resources{}, "StackNotFound"},
+				{"not ready", requiredStackResource("teamdemo01", "grafana-vending", "False"), "StackNotReady"},
+				{"armed", requiredStackResourceState("teamdemo01", "grafana-vending", "True", true, false), "StackDeletionArmed"},
+				{"terminating", requiredStackResourceState("teamdemo01", "grafana-vending", "True", false, true), "StackDeleting"},
+			} {
+				t.Run(tc.name, func(t *testing.T) {
+					rsp := callFunctionWithRequiredResources(t, claim.document, nil, tc.required, requiredResourceCapabilities())
+					if fatal := fatalResult(rsp); fatal != "" {
+						t.Fatalf("unexpected fatal result: %s", fatal)
+					}
+					if got := rsp.GetDesired().GetComposite().GetReady(); got != fnv1.Ready_READY_FALSE {
+						t.Errorf("composite readiness = %s, want READY_FALSE", got)
+					}
+					requireFunctionCondition(t, rsp, "ReferencedStackReady", tc.reason, fnv1.Status_STATUS_CONDITION_FALSE)
+				})
+			}
+		})
+	}
+	rsp := runAccess(t, accessClaims()["GrafanaTeamAccess"], nil)
+	requireFunctionCondition(t, rsp, "ReferencedStackReady", "StackReady", fnv1.Status_STATUS_CONDITION_TRUE)
+}
+
+func requireFunctionCondition(t *testing.T, rsp *fnv1.RunFunctionResponse, conditionType, reason string, status fnv1.Status) *fnv1.Condition {
+	t.Helper()
+	var found *fnv1.Condition
+	for _, condition := range rsp.GetConditions() {
+		if condition.GetType() != conditionType {
+			continue
+		}
+		if found != nil {
+			t.Fatalf("duplicate %s condition", conditionType)
+		}
+		found = condition
+	}
+	if found == nil {
+		t.Fatalf("missing %s condition", conditionType)
+	}
+	if found.GetReason() != reason || found.GetStatus() != status || found.GetTarget() != fnv1.Target_TARGET_COMPOSITE_AND_CLAIM || found.GetMessage() == "" {
+		t.Fatalf("unexpected %s condition: %v", conditionType, found)
+	}
+	return found
+}
+
 func TestReferencedStackSelectorPreservesTheAccessAPIVersion(t *testing.T) {
 	claim := strings.Replace(accessClaims()["GrafanaTeamAccess"], "platform.example.org/v1beta1", "custom.example.io/v1alpha1", 1)
 	rsp := callFunctionWithRequiredResources(t, claim, nil, nil, nil)
