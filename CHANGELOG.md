@@ -1,5 +1,50 @@
 # Changelog
 
+## [5.0.0](https://github.com/rknightion/grafana-cloud-vending-machine/compare/v4.0.0...v5.0.0) (2026-12-26)
+
+
+### ⚠ BREAKING CHANGES
+
+* require approved datasource URLs and resolve custom role profiles ([#515](https://github.com/rknightion/grafana-cloud-vending-machine/issues/515))
+
+### Bug Fixes
+
+* align admission policy configuration with custom API groups ([#519](https://github.com/rknightion/grafana-cloud-vending-machine/issues/519)) ([4b6ac82](https://github.com/rknightion/grafana-cloud-vending-machine/commit/4b6ac8253f748142cd3668466b4661c0aaae57d6))
+* require approved datasource URLs and resolve custom role profiles ([#515](https://github.com/rknightion/grafana-cloud-vending-machine/issues/515)) ([e8a72bf](https://github.com/rknightion/grafana-cloud-vending-machine/commit/e8a72bfa89e82adf2322fc692d42646d526f347f))
+
+
+### Documentation
+
+* give every page a kind and a reader, and check the docs in CI ([#504](https://github.com/rknightion/grafana-cloud-vending-machine/issues/504)) ([c2cc14b](https://github.com/rknightion/grafana-cloud-vending-machine/commit/c2cc14ba5c9f5284e4d43166aa9c8ca003894123))
+* keep each runbook and section in one place ([#507](https://github.com/rknightion/grafana-cloud-vending-machine/issues/507)) ([7d62f22](https://github.com/rknightion/grafana-cloud-vending-machine/commit/7d62f226520a1bc23549e79337293d9fa96b74d0))
+* refresh documentation for changes since v4.0.0 ([#529](https://github.com/rknightion/grafana-cloud-vending-machine/issues/529)) ([f94671b](https://github.com/rknightion/grafana-cloud-vending-machine/commit/f94671b36f048beb7691e6c0c8349f5bf2c0d981))
+
+
+### Miscellaneous Chores
+
+* **deps:** update dependency @informalsystems/quint to v0.35.1 ([#510](https://github.com/rknightion/grafana-cloud-vending-machine/issues/510)) ([09da80f](https://github.com/rknightion/grafana-cloud-vending-machine/commit/09da80f1088be717db045673cb62283fda4cde52))
+* **deps:** update rknightion/.github action to v1.54.0 ([#476](https://github.com/rknightion/grafana-cloud-vending-machine/issues/476)) ([aec95c7](https://github.com/rknightion/grafana-cloud-vending-machine/commit/aec95c728c9c611560caddb6720fce893122114f))
+* **deps:** update rknightion/.github action to v1.54.1 ([#487](https://github.com/rknightion/grafana-cloud-vending-machine/issues/487)) ([36709bd](https://github.com/rknightion/grafana-cloud-vending-machine/commit/36709bd51caf1d46be702c890caa3ec5ea835a44))
+* **deps:** update rknightion/.github action to v1.54.2 ([#488](https://github.com/rknightion/grafana-cloud-vending-machine/issues/488)) ([9be9290](https://github.com/rknightion/grafana-cloud-vending-machine/commit/9be929006b422d1a64f618af5be8856f1cab3e7f))
+* **deps:** update rknightion/.github action to v1.56.0 ([#493](https://github.com/rknightion/grafana-cloud-vending-machine/issues/493)) ([34c969c](https://github.com/rknightion/grafana-cloud-vending-machine/commit/34c969c14dd36d00d45fcf5c857cc63e4f13eb1f))
+* **deps:** update rknightion/.github action to v1.58.0 ([#498](https://github.com/rknightion/grafana-cloud-vending-machine/issues/498)) ([b3fa019](https://github.com/rknightion/grafana-cloud-vending-machine/commit/b3fa0191fa90d45820fd37b77fde2edfa4a39c77))
+* **deps:** update rknightion/.github action to v1.60.0 ([#499](https://github.com/rknightion/grafana-cloud-vending-machine/issues/499)) ([b647e73](https://github.com/rknightion/grafana-cloud-vending-machine/commit/b647e737c978f3cbad416bf7cb5d2bf34fc6e0d1))
+* **deps:** update rknightion/.github action to v1.63.0 ([#501](https://github.com/rknightion/grafana-cloud-vending-machine/issues/501)) ([c3b98a8](https://github.com/rknightion/grafana-cloud-vending-machine/commit/c3b98a8e31b507016818daed195e05291ba50ffc))
+* **deps:** update rknightion/.github action to v1.64.0 ([#503](https://github.com/rknightion/grafana-cloud-vending-machine/issues/503)) ([7dac976](https://github.com/rknightion/grafana-cloud-vending-machine/commit/7dac976068ebfe9508a8d726f2d3b6dbc5d03933))
+* **deps:** update rknightion/.github action to v1.64.2 ([#506](https://github.com/rknightion/grafana-cloud-vending-machine/issues/506)) ([1d425ed](https://github.com/rknightion/grafana-cloud-vending-machine/commit/1d425edd5524c3944ac03673101a89ac3625468d))
+* **deps:** update rknightion/.github action to v1.64.3 ([#509](https://github.com/rknightion/grafana-cloud-vending-machine/issues/509)) ([db20b59](https://github.com/rknightion/grafana-cloud-vending-machine/commit/db20b5979293d971504405856203d59a9d3f2b7c))
+* **deps:** update rknightion/.github action to v1.64.4 ([#511](https://github.com/rknightion/grafana-cloud-vending-machine/issues/511)) ([9a3a4ed](https://github.com/rknightion/grafana-cloud-vending-machine/commit/9a3a4ed4deb1f23f1f5611920dbbf9e701ae5e70))
+* **deps:** update rknightion/.github action to v1.65.0 ([#512](https://github.com/rknightion/grafana-cloud-vending-machine/issues/512)) ([8f068f9](https://github.com/rknightion/grafana-cloud-vending-machine/commit/8f068f943154965396c0891ce8e26376d29ccae9))
+* **deps:** update rknightion/.github action to v1.65.1 ([#514](https://github.com/rknightion/grafana-cloud-vending-machine/issues/514)) ([331e0df](https://github.com/rknightion/grafana-cloud-vending-machine/commit/331e0df19b0ed3d55c03afa4c5e03a6be7605491))
+* **deps:** update rknightion/.github action to v1.65.3 ([#521](https://github.com/rknightion/grafana-cloud-vending-machine/issues/521)) ([27e5948](https://github.com/rknightion/grafana-cloud-vending-machine/commit/27e5948e35079c809677cdd77e2c6c3463d53c6f))
+* **vended:** sync from rknightion/.github main ([#477](https://github.com/rknightion/grafana-cloud-vending-machine/issues/477)) ([4d6a357](https://github.com/rknightion/grafana-cloud-vending-machine/commit/4d6a357ff5fca4e16ff8d524c48a0d6abf296d98))
+* **vended:** sync from rknightion/.github main ([#492](https://github.com/rknightion/grafana-cloud-vending-machine/issues/492)) ([4bfbd93](https://github.com/rknightion/grafana-cloud-vending-machine/commit/4bfbd931875a7b602379ab089bdc86647c81a37c))
+* **vended:** sync from rknightion/.github main ([#494](https://github.com/rknightion/grafana-cloud-vending-machine/issues/494)) ([5f0ce6c](https://github.com/rknightion/grafana-cloud-vending-machine/commit/5f0ce6cbe7fa46ff88f92b56f095331080c75d30))
+* **vended:** sync from rknightion/.github main ([#496](https://github.com/rknightion/grafana-cloud-vending-machine/issues/496)) ([5239a7b](https://github.com/rknightion/grafana-cloud-vending-machine/commit/5239a7b1b31447f441203d6ec8ae74664b201fee))
+* **vended:** sync from rknightion/.github main ([#497](https://github.com/rknightion/grafana-cloud-vending-machine/issues/497)) ([59c6550](https://github.com/rknightion/grafana-cloud-vending-machine/commit/59c6550c1864e72c195e2431479cf1991cb406aa))
+* **vended:** sync from rknightion/.github main ([#500](https://github.com/rknightion/grafana-cloud-vending-machine/issues/500)) ([03877eb](https://github.com/rknightion/grafana-cloud-vending-machine/commit/03877ebce5905e5e395276961fbc6c302be93dca))
+* **vended:** sync from rknightion/.github main ([#502](https://github.com/rknightion/grafana-cloud-vending-machine/issues/502)) ([54fdefb](https://github.com/rknightion/grafana-cloud-vending-machine/commit/54fdefb5a3a5bcfbbfd7b24b2c9a8086bfe3da0b))
+
 ## [4.0.0](https://github.com/rknightion/grafana-cloud-vending-machine/compare/v3.3.7...v4.0.0) (2026-12-22)
 
 
