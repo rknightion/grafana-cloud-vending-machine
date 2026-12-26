@@ -25,6 +25,19 @@ kubectl get managed -n grafana-vending
 Look for any composed resource stuck `Synced=False` — its condition message names the upstream
 API error.
 
+## Request waiting for a referenced stack
+
+**Diagnosis.** Inspect the request's `ReferencedStackReady` condition. A false condition can
+report `StackLookupPending`, `StackNotFound`, `StackNotReady`, `StackDeleting`,
+`StackDeletionArmed` or `StackContextPending`. The last reason means the stack is Ready but
+the trusted context needed by the request is still pending.
+
+**Fix.** Check that `spec.stackRef.name` names a stack request in the same namespace and API
+version. Inspect that stack's conditions and deletion status. For `StackContextPending`, check
+its observed stack identity and the dependencies needed by the request, including the organisation
+ProviderConfig and managed Stack for Cloud Integrations. Wait for reconciliation after correcting
+the missing dependency. An armed or deleting stack cannot admit new dependent resources.
+
 ## Two controllers fighting over the same resource
 
 **Cause.** Argo CD's default label-based resource tracking claims Crossplane-generated children
@@ -46,6 +59,9 @@ resources, so it may report a state that does not match actual readiness.
 `deploy/argocd/argocd-values.yaml`. They teach Argo CD to read Crossplane's own `Synced`/`Ready`
 conditions and treat a request as `Progressing` until its composed resources are ready, `Healthy`
 once they are, and `Degraded` on a `Synced=False` condition.
+While a request is `Progressing`, the customisation shows a referenced-stack wait message when
+available. It can also show a persistent managed-child sync failure without changing the health
+classification. A request's own `Synced=False` takes precedence and makes it `Degraded`.
 
 ## Rendered request has the wrong API group
 
@@ -183,8 +199,10 @@ The unit tests pin the desired-resource contracts, deterministic external identi
 A provider child rejected permanently with a 4xx does not become valid on a later reconcile.
 Crossplane keeps reconciling the child, so the refusal repeats indefinitely and creates continuous
 load on the vendor tenant. If an observed Grafana managed child still in the desired set has
-`Synced=False` for at least 10 minutes, the claim reports `ManagedChildSyncHealthy=False`.
-The message lists affected Kubernetes kinds and names, not provider errors. Argo CD can show
+`Synced=False` for at least 10 minutes, the claim can report `ManagedChildSyncHealthy=False`.
+The check requires a matching kind and API version, a valid Kubernetes name and a nonzero
+transition time. The message lists up to 10 affected Kubernetes kinds and names and the count of
+any others, not provider errors. Argo CD can show
 this message without changing its health classification. Inspect the named child's `Synced`
 and `Ready` conditions and its events for the cause. The claim can still be Ready while a child
 is being retried.

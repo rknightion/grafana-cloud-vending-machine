@@ -115,6 +115,17 @@ An actual deletion has three reviewed Git stages. It is not a one-command path. 
    condition alone. New access claims fail closed as soon as deletion is armed; already-observed
    access children remain managed until Stage 2 removes their claims.
 
+   | Reason code | Check still blocking readiness |
+   | --- | --- |
+   | `DeletionNotArmed` | Deletion intent is not armed. |
+   | `StackDeleteProtectionNotObserved` | The Stack's delete protection has not been observed. |
+   | `StackDeleteProtectionEnabled` | The observed Stack still has delete protection enabled. |
+   | `AdministratorTokenNotPrepared`, `FleetManagementTokenNotPrepared`, `TelemetryTokenNotPrepared` | The named rotating token is not prepared for deletion. |
+   | `AdministratorPushSecretNotPrepared`, `FleetManagementPushSecretNotPrepared`, `TelemetryPushSecretNotPrepared` | The named credential PushSecret is not prepared for deletion. |
+
+   Telemetry checks apply only when telemetry access is enabled. The list is empty when every
+   check passes.
+
 ### Review 2: remove access claims
 
 1. In Stage 2, remove all dependent `GrafanaCustomRoleBinding`,

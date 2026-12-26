@@ -122,6 +122,11 @@ Keep Composition and admission-policy writes platform-only. A budget bounds the
 vended request set; it is not an inventory of unmanaged resources or proof of a
 live account's total spend.
 
+After successful rendering, `GrafanaCloudIntegrations.status.budget` reports
+`requestedJobs` for the requested scrape-job count, `maxJobs` for the selected
+profile's maximum and `minScrapeIntervalSeconds` for its minimum interval. The
+count includes requested jobs waiting for an observed account ID.
+
 `GrafanaK6Project` additionally accepts `loadTests` and `schedules`. A request
 with tests declares `usage`; reconciliation must bind it to the observed stack
 usage. Admission checks structured HTTP workload limits against the declared
@@ -328,7 +333,8 @@ Before approving any MR removal, complete the [Secret-retention proof](../secret
 | `status.outputSecretPath` | The external path for the generated administrator document: `{outputSecretPrefix}/{organization}/{usage}/{slug}`. |
 | `status.telemetrySecretPath` | The external path for the generated telemetry document: `{outputSecretPrefix}/{organization}/{usage}/{slug}/telemetry-publisher`. |
 | `status.deletionArmed` | `true` after an authorized `Delete` intent has been accepted; arming alone does not delete resources. |
-| `status.deletionReady` | `true` only after observed provider state reports the Stack's `deleteProtection=false` and ESO has installed its deletion finalizer and successfully synced every enabled credential PushSecret at its current generation; this gates Stage 2, while Stage 3 waits for access-claim objects and finalizers to be gone. |
+| `status.deletionReady` | `true` only after deletion is armed, observed provider state reports the Stack's `deleteProtection=false`, rotating tokens are deletion-managed, and ESO has installed its deletion finalizer and successfully synced every enabled credential PushSecret at its current generation; this gates Stage 2, while Stage 3 waits for access-claim objects and finalizers to be gone. |
+| `status.deletionBlockingChecks` | Reason codes for checks blocking deletion readiness; empty when all checks pass. See the [decommission runbook](../governance.md#decommission-runbook). |
 | `status.stack.id` | The Grafana Cloud stack ID once observed. |
 | `status.stack.url` | The stack's Grafana URL once observed. |
 
@@ -594,12 +600,11 @@ those assignments separately. Built-in Viewer, Editor, and Admin roles are uncha
 - `GrafanaProvisioningConnection` rejects inline credentials and provider secure-map creation
   shapes on the claim; only a consumer secret-store reference is accepted. The platform names that
   store in `consumerSecretStoreRef`, and the renderer refuses the platform store. The composed Grafana
-  Connection is the one place in this repository where a credential value, not a reference, reaches
-  a `forProvider`: Grafana Cloud returns `403 identity type access-policy not allowed` for the
-  secure-value reference form, from a service account and from an interactive user alike, so only
-  the base64 `create` form works. The value is passed through as the Kubernetes Secret already
-  stores it and is never decoded in the composition function. GCV-0074 records the evidence and
-  tracks the upstream defect; the catalog README states what the exposure costs.
+  Connection carries the credential as a base64 `create` value in `forProvider`: Grafana Cloud
+  returns `403 identity type access-policy not allowed` for the secure-value reference form, from a
+  service account and from an interactive user alike. The value is passed through as the Kubernetes
+  Secret already stores it and is never decoded in the composition function. The catalog README
+  explains the exposure and required access controls.
 - `GrafanaAlertingBundle.provenance` is required: `enforced` retains provisioning provenance and
   locks UI changes, while `createOnly` seeds values and preserves later UI edits.
 - `GrafanaAssistantGovernance.termsAcceptance.accepted` is the safety gate. Rules and MCP servers
@@ -616,8 +621,7 @@ kubectl get gcdatasourceaccess,gcprovisioningconn,gcprovisioningrepo -A
 ## Status conditions
 
 Every kind reports standard Crossplane `Synced` and `Ready` conditions. The stack request also
-publishes `status.outputSecretPath`, `status.telemetrySecretPath` when enabled,
-`status.deletionArmed`, `status.deletionReady`, `status.stack.id`, and `status.stack.url`.
+publishes the [stack status fields](#status-fields).
 `GrafanaStackInventory` additionally publishes its declared, managed, and unmanaged observation
 classification. These status values are observations, not credentials or a substitute for an
 inventory/adoption review.
