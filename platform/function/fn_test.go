@@ -309,6 +309,13 @@ func TestAuthorizedDeleteLifecycleWaitsForObservedProtectionToBeDisabled(t *test
 	if got := status["deletionReady"]; got != false {
 		t.Errorf("deletion ready before PushSecrets are prepared = %v, want false", got)
 	}
+	wantBlocked := []any{
+		"AdministratorTokenNotPrepared", "FleetManagementTokenNotPrepared", "TelemetryTokenNotPrepared",
+		"AdministratorPushSecretNotPrepared", "FleetManagementPushSecretNotPrepared", "TelemetryPushSecretNotPrepared",
+	}
+	if diff := cmp.Diff(wantBlocked, status["deletionBlockingChecks"]); diff != "" {
+		t.Errorf("deletion blocking checks differ (-want +got):\n%s", diff)
+	}
 
 	observed["credentials"] = observedResource(`{
 		"apiVersion":"external-secrets.io/v1alpha1",
@@ -343,6 +350,9 @@ func TestAuthorizedDeleteLifecycleWaitsForObservedProtectionToBeDisabled(t *test
 	status = nestedMap(t, ready.GetDesired().GetComposite().GetResource().AsMap(), "status")
 	if got := status["deletionReady"]; got != true {
 		t.Errorf("deletion ready after Stack and PushSecrets are prepared = %v, want true", got)
+	}
+	if diff := cmp.Diff([]any{}, status["deletionBlockingChecks"]); diff != "" {
+		t.Errorf("deletion blocking checks differ (-want +got):\n%s", diff)
 	}
 }
 
@@ -1591,8 +1601,13 @@ func TestStackStatusPublishesSafeObservedFields(t *testing.T) {
 	rsp := runStack(t, minimalStack(), observed)
 	status := nestedMap(t, rsp.GetDesired().GetComposite().GetResource().AsMap(), "status")
 	want := map[string]any{
-		"deletionArmed":       false,
-		"deletionReady":       false,
+		"deletionArmed": false,
+		"deletionReady": false,
+		"deletionBlockingChecks": []any{
+			"DeletionNotArmed", "StackDeleteProtectionNotObserved",
+			"AdministratorTokenNotPrepared", "FleetManagementTokenNotPrepared", "TelemetryTokenNotPrepared",
+			"AdministratorPushSecretNotPrepared", "FleetManagementPushSecretNotPrepared", "TelemetryPushSecretNotPrepared",
+		},
 		"outputSecretPath":    "/platform/grafana-cloud/stacks/example-primary/production/teamdemo01",
 		"telemetrySecretPath": "/platform/grafana-cloud/stacks/example-primary/production/teamdemo01/telemetry-publisher",
 		"stack":               map[string]any{"id": "12345", "url": "https://teamdemo01.grafana.net"},
