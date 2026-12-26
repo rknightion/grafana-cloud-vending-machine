@@ -53,8 +53,8 @@ The workflow also runs the hosted-only `docs-check` and runs `just spec-check` s
 You can run `just spec-check` locally with Node and npm; it uses the Quint version pinned by
 `tools/quint/package-lock.json`.
 
-Beyond the validation job, the workflow runs zizmor and, on pull requests only, the privacy sweep
-and backlog freeze check. There is no `just ci` recipe.
+Beyond the validation job, the workflow runs zizmor and, on pull requests only, actionlint,
+dependency review, the privacy sweep and the backlog freeze check. There is no `just ci` recipe.
 
 Completion claims carry evidence: the completing SHA and the hosted validation run ID. A green local
 run alone is not `Done`.

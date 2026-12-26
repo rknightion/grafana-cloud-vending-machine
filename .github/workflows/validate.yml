@@ -147,6 +147,20 @@ jobs:
     with:
       enforce: true
 
+  actionlint:
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+    uses: rknightion/.github/.github/workflows/actionlint.yml@257cc4ef4873e83d71b3f6b764a94ced14d95bc9 # v1.65.1
+
+  dependency-review:
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      # The reusable posts a failure summary for same-repository pull requests only.
+      pull-requests: write
+    uses: rknightion/.github/.github/workflows/dependency-review.yml@257cc4ef4873e83d71b3f6b764a94ced14d95bc9 # v1.65.1
+
   # The lines a pull request adds carry no identifier, email address, public address or credential
   # shape. The reusable fails on any event but pull_request. Check run: `privacy-sweep / Privacy sweep`.
   privacy-sweep:
@@ -161,7 +175,7 @@ jobs:
     name: ci-success
     runs-on: ubuntu-26.04
     if: always()
-    needs: [validate, zizmor, privacy-sweep]
+    needs: [validate, zizmor, actionlint, dependency-review, privacy-sweep]
     timeout-minutes: 5
     # contents/pull-requests read: the folded backlog freeze step below lists the pull request's files.
     permissions:
@@ -182,19 +196,20 @@ jobs:
           EVENT: ${{ github.event_name }}
           VALIDATE: ${{ needs.validate.result }}
           ZIZMOR: ${{ needs.zizmor.result }}
+          ACTIONLINT: ${{ needs.actionlint.result }}
+          DEPENDENCY_REVIEW: ${{ needs.dependency-review.result }}
           PRIVACY_SWEEP: ${{ needs.privacy-sweep.result }}
         run: |
           if [[ "$VALIDATE" != "success" || "$ZIZMOR" != "success" ]]; then
             echo "validate: ${VALIDATE}, zizmor: ${ZIZMOR}; both must pass"
             exit 1
           fi
+          expected=skipped
           if [[ "$EVENT" == "pull_request" ]]; then
-            if [[ "$PRIVACY_SWEEP" != "success" ]]; then
-              echo "privacy-sweep: ${PRIVACY_SWEEP}; it must pass on a pull request"
-              exit 1
-            fi
-          elif [[ "$PRIVACY_SWEEP" != "skipped" ]]; then
-            echo "privacy-sweep: ${PRIVACY_SWEEP}; it runs on pull requests only"
+            expected=success
+          fi
+          if [[ "$ACTIONLINT" != "$expected" || "$DEPENDENCY_REVIEW" != "$expected" || "$PRIVACY_SWEEP" != "$expected" ]]; then
+            echo "actionlint: ${ACTIONLINT}, dependency-review: ${DEPENDENCY_REVIEW}, privacy-sweep: ${PRIVACY_SWEEP}; each must be ${expected} on ${EVENT}"
             exit 1
           fi
       # The Backlog.md board is retired: issues are the queue. A pull request may delete files under
