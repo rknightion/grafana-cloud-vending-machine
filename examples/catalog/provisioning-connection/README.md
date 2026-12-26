@@ -2,6 +2,8 @@
 
 Apply this connection before a `GrafanaProvisioningRepository` that references it. The repository only names an existing Grafana connection; this API establishes that connection and its credential bridge first.
 
+End-to-end Git Sync connection vending has not been exercised against a live Grafana Cloud stack and cannot be exercised in this public reference.
+
 The request contains no credential literal, Kubernetes Secret value, or provider `secure` create map, and those guards reject all three on create and on update. Its `credential.remoteRef` identifies a value in the consumer secret store named by the platform's `consumerSecretStoreRef`. An ExternalSecret materializes that value into a Kubernetes Secret in the request namespace, and a Grafana `SecurevalueV1Beta1` references that Secret.
 
 ## Consumer secret store

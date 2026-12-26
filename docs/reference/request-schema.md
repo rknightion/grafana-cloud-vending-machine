@@ -542,6 +542,7 @@ This opt-in preview API renders an ExternalSecret, a `SecurevalueV1Beta1`, and t
 `ConnectionV0Alpha1`. The connection is withheld until the secure value is observed. The request
 names a value in the configured consumer secret store and supplies the reviewed Grafana decrypter
 identity, but it cannot carry an inline credential or a provider secure-map `create` value.
+End-to-end Git Sync connection vending has not been exercised against a live Grafana Cloud stack and cannot be exercised in this public reference.
 
 ### `GrafanaProvisioningRepository`
 
