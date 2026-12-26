@@ -50,6 +50,7 @@ func renderDatasourceAccess(xr map[string]any, _ map[resource.Name]resource.Obse
 		"basicAuthEnabled": true,
 	}
 	if connection, ok := datasource["connection"].(map[string]any); ok {
+		approved := false
 		for _, field := range []string{"httpHeadersSecretRef", "secureJsonDataEncodedSecretRef"} {
 			if _, requested := connection[field]; !requested {
 				continue
@@ -58,6 +59,10 @@ func renderDatasourceAccess(xr map[string]any, _ map[resource.Name]resource.Obse
 			if err := requireApprovedCredential(config, namespace, stringValue(secretRef, "name", ""), stringValue(connection, "url", "")); err != nil {
 				return nil, errors.Wrapf(err, "datasource connection %s", field)
 			}
+			approved = true
+		}
+		if _, supplied := connection["url"]; supplied && !approved {
+			return nil, errors.New("datasource connection.url requires an approved httpHeadersSecretRef or secureJsonDataEncodedSecretRef")
 		}
 		copyDatasourceAccessOptionalFields(datasourceParameters, connection,
 			"accessMode",
