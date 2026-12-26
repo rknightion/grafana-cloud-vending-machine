@@ -27,8 +27,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: grafana-vending-function-publication
-  cancel-in-progress: false
+  group: ${{ github.event_name == 'pull_request' && format('grafana-vending-function-pr-{0}', github.event.pull_request.number) || 'grafana-vending-function-publication' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CROSSPLANE_VERSION: v2.3.4
