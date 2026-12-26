@@ -251,7 +251,7 @@ func (f *Function) RunFunction(_ context.Context, req *fnv1.RunFunctionRequest) 
 				productContextReady = productContextReady && hasPlan && plan.CurrentRequest
 			}
 		case "GrafanaStackInventory":
-			status = desiredStackInventoryStatus(content, observed)
+			status = desiredStackInventoryStatusWithConfig(content, observed, resolvedConfig)
 		case "GrafanaStackLadder":
 			status = desiredStackLadderStatus(content, observed)
 		case "GrafanaSyntheticMonitoring":

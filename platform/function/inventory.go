@@ -1,9 +1,10 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
-	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -14,6 +15,8 @@ import (
 )
 
 const inventoryRendererImplemented = true
+
+const inventoryDeclarationsConfigKey = "_inventoryDeclarations"
 
 const (
 	observedInventoryAPIVersion = "v1alpha1"
@@ -120,7 +123,10 @@ type inventoryObject struct {
 	login        string
 }
 
-func renderStackInventory(xr map[string]any, _ map[resource.Name]resource.ObservedComposed, _ map[string]any) (map[resource.Name]*resource.DesiredComposed, error) {
+func renderStackInventory(xr map[string]any, _ map[resource.Name]resource.ObservedComposed, config map[string]any) (map[resource.Name]*resource.DesiredComposed, error) {
+	if config != nil {
+		delete(config, inventoryDeclarationsConfigKey)
+	}
 	metadata, _ := xr["metadata"].(map[string]any)
 	name, _ := metadata["name"].(string)
 	namespace, _ := metadata["namespace"].(string)
@@ -193,6 +199,9 @@ func renderStackInventory(xr map[string]any, _ map[resource.Name]resource.Observ
 		)
 	}
 
+	if config != nil {
+		config[inventoryDeclarationsConfigKey] = declarations
+	}
 	return desired, nil
 }
 
@@ -201,28 +210,45 @@ func renderStackInventory(xr map[string]any, _ map[resource.Name]resource.Observ
 // gives that wiring one deterministic, side-effect-free status builder while
 // keeping the inventory feature in its own file.
 func desiredStackInventoryStatus(xr map[string]any, observed map[resource.Name]resource.ObservedComposed) *resource.Composite {
-	spec, _ := xr["spec"].(map[string]any)
-	declarations, _ := inventoryDeclarations(spec)
-	declared := make([]any, 0, len(declarations))
-	for _, declaration := range declarations {
-		declared = append(declared, declaration.statusMap())
-	}
-	sort.SliceStable(declared, func(i, j int) bool {
-		return inventoryStatusSortKey(declared[i].(map[string]any)) < inventoryStatusSortKey(declared[j].(map[string]any))
-	})
+	return desiredStackInventoryStatusWithConfig(xr, observed, nil)
+}
 
-	managed := make([]any, 0)
-	unmanaged := make([]any, 0)
-	for _, object := range observedInventoryObjects(observed) {
-		value := object.statusMap()
-		if inventoryObjectDeclared(object, declarations) {
-			managed = append(managed, value)
+func desiredStackInventoryStatusWithConfig(xr map[string]any, observed map[resource.Name]resource.ObservedComposed, config map[string]any) *resource.Composite {
+	declarations, ok := config[inventoryDeclarationsConfigKey].([]inventoryDeclaration)
+	if !ok {
+		spec, _ := xr["spec"].(map[string]any)
+		declarations, _ = inventoryDeclarations(spec)
+	}
+
+	sortedDeclared := slices.Clone(declarations)
+	slices.SortStableFunc(sortedDeclared, compareInventoryDeclarations)
+	declared := make([]any, len(sortedDeclared))
+	for i, declaration := range sortedDeclared {
+		declared[i] = declaration.statusMap()
+	}
+
+	index := newInventoryDeclarationIndex(declarations)
+	observedObjects := observedInventoryObjects(observed)
+	managedObjects := make([]inventoryObject, 0, len(observedObjects))
+	unmanagedObjects := make([]inventoryObject, 0, len(observedObjects))
+	for _, object := range observedObjects {
+		if index.contains(object) {
+			managedObjects = append(managedObjects, object)
 		} else {
-			unmanaged = append(unmanaged, value)
+			unmanagedObjects = append(unmanagedObjects, object)
 		}
 	}
-	sortInventoryStatus(managed)
-	sortInventoryStatus(unmanaged)
+	slices.SortStableFunc(managedObjects, compareInventoryObjects)
+	slices.SortStableFunc(unmanagedObjects, compareInventoryObjects)
+
+	managed := make([]any, len(managedObjects))
+	for i, object := range managedObjects {
+		managed[i] = object.statusMap()
+	}
+	unmanaged := make([]any, len(unmanagedObjects))
+	for i, object := range unmanagedObjects {
+		unmanaged[i] = object.statusMap()
+	}
 
 	status := map[string]any{
 		"declared":             declared,
@@ -365,24 +391,92 @@ func inventoryObjectFromMap(set inventoryProviderSet, value map[string]any, mapK
 	return object
 }
 
-func inventoryObjectDeclared(object inventoryObject, declarations []inventoryDeclaration) bool {
+type inventoryMatchKey struct {
+	apiVersion string
+	kind       string
+	value      string
+}
+
+type inventoryDeclarationIndex struct {
+	byExternalName map[inventoryMatchKey]struct{}
+	byName         map[inventoryMatchKey]struct{}
+	byEmail        map[inventoryMatchKey]struct{}
+	byLogin        map[inventoryMatchKey]struct{}
+}
+
+func newInventoryDeclarationIndex(declarations []inventoryDeclaration) inventoryDeclarationIndex {
+	var extCount, nameCount, emailCount, loginCount int
 	for _, declaration := range declarations {
-		if declaration.kind != object.kind || normalizeInventoryAPIVersion(declaration.apiVersion) != normalizeInventoryAPIVersion(object.apiVersion) {
-			continue
-		}
 		if declaration.externalName != "" {
-			if declaration.externalName == object.externalName {
-				return true
-			}
+			extCount++
 			continue
 		}
-		if declaration.name != "" && declaration.name == object.name {
+		if declaration.name != "" {
+			nameCount++
+		}
+		if declaration.email != "" {
+			emailCount++
+		}
+		if declaration.login != "" {
+			loginCount++
+		}
+	}
+
+	var idx inventoryDeclarationIndex
+	if extCount > 0 {
+		idx.byExternalName = make(map[inventoryMatchKey]struct{}, extCount)
+	}
+	if nameCount > 0 {
+		idx.byName = make(map[inventoryMatchKey]struct{}, nameCount)
+	}
+	if emailCount > 0 {
+		idx.byEmail = make(map[inventoryMatchKey]struct{}, emailCount)
+	}
+	if loginCount > 0 {
+		idx.byLogin = make(map[inventoryMatchKey]struct{}, loginCount)
+	}
+
+	for _, declaration := range declarations {
+		apiVersion := normalizeInventoryAPIVersion(declaration.apiVersion)
+		if declaration.externalName != "" {
+			idx.byExternalName[inventoryMatchKey{apiVersion: apiVersion, kind: declaration.kind, value: declaration.externalName}] = struct{}{}
+			continue
+		}
+		if declaration.name != "" {
+			idx.byName[inventoryMatchKey{apiVersion: apiVersion, kind: declaration.kind, value: declaration.name}] = struct{}{}
+		}
+		if declaration.email != "" {
+			idx.byEmail[inventoryMatchKey{apiVersion: apiVersion, kind: declaration.kind, value: declaration.email}] = struct{}{}
+		}
+		if declaration.login != "" {
+			idx.byLogin[inventoryMatchKey{apiVersion: apiVersion, kind: declaration.kind, value: declaration.login}] = struct{}{}
+		}
+	}
+	return idx
+}
+
+func (idx inventoryDeclarationIndex) contains(object inventoryObject) bool {
+	if len(idx.byExternalName) == 0 && len(idx.byName) == 0 && len(idx.byEmail) == 0 && len(idx.byLogin) == 0 {
+		return false
+	}
+	apiVersion := normalizeInventoryAPIVersion(object.apiVersion)
+	if object.externalName != "" && len(idx.byExternalName) > 0 {
+		if _, ok := idx.byExternalName[inventoryMatchKey{apiVersion: apiVersion, kind: object.kind, value: object.externalName}]; ok {
 			return true
 		}
-		if declaration.email != "" && declaration.email == object.email {
+	}
+	if object.name != "" && len(idx.byName) > 0 {
+		if _, ok := idx.byName[inventoryMatchKey{apiVersion: apiVersion, kind: object.kind, value: object.name}]; ok {
 			return true
 		}
-		if declaration.login != "" && declaration.login == object.login {
+	}
+	if object.email != "" && len(idx.byEmail) > 0 {
+		if _, ok := idx.byEmail[inventoryMatchKey{apiVersion: apiVersion, kind: object.kind, value: object.email}]; ok {
+			return true
+		}
+	}
+	if object.login != "" && len(idx.byLogin) > 0 {
+		if _, ok := idx.byLogin[inventoryMatchKey{apiVersion: apiVersion, kind: object.kind, value: object.login}]; ok {
 			return true
 		}
 	}
@@ -427,14 +521,73 @@ func (o inventoryObject) statusMap() map[string]any {
 	return result
 }
 
-func sortInventoryStatus(items []any) {
-	sort.SliceStable(items, func(i, j int) bool {
-		return inventoryStatusSortKey(items[i].(map[string]any)) < inventoryStatusSortKey(items[j].(map[string]any))
-	})
+func compareInventoryDeclarations(a, b inventoryDeclaration) int {
+	return compareInventorySortFields(a.apiVersion, a.kind, a.externalName, a.name, b.apiVersion, b.kind, b.externalName, b.name)
 }
 
-func inventoryStatusSortKey(value map[string]any) string {
-	return fmt.Sprintf("%s/%s/%s/%s", inventoryString(value["apiVersion"]), inventoryString(value["kind"]), inventoryString(value["externalName"]), inventoryString(value["name"]))
+func compareInventoryObjects(a, b inventoryObject) int {
+	return compareInventorySortFields(a.apiVersion, a.kind, a.externalName, a.name, b.apiVersion, b.kind, b.externalName, b.name)
+}
+
+// compareInventorySortFields reproduces the exact lexicographic order of
+// fmt.Sprintf("%s/%s/%s/%s", apiVersion, kind, externalName, name) without
+// allocating sort keys during sorting.
+func compareInventorySortFields(aAPI, aKind, aExt, aName, bAPI, bKind, bExt, bName string) int {
+	if aAPI == bAPI {
+		if aKind == bKind {
+			if aExt == bExt {
+				return cmp.Compare(aName, bName)
+			}
+			return compareJoinedParts(
+				[7]string{aExt, "/", aName},
+				[7]string{bExt, "/", bName},
+				3,
+			)
+		}
+		return compareJoinedParts(
+			[7]string{aKind, "/", aExt, "/", aName},
+			[7]string{bKind, "/", bExt, "/", bName},
+			5,
+		)
+	}
+	return compareJoinedParts(
+		[7]string{aAPI, "/", aKind, "/", aExt, "/", aName},
+		[7]string{bAPI, "/", bKind, "/", bExt, "/", bName},
+		7,
+	)
+}
+
+func compareJoinedParts(a, b [7]string, n int) int {
+	ai, ao := 0, 0
+	bi, bo := 0, 0
+	for {
+		for ai < n && ao == len(a[ai]) {
+			ai++
+			ao = 0
+		}
+		for bi < n && bo == len(b[bi]) {
+			bi++
+			bo = 0
+		}
+		if ai == n || bi == n {
+			switch {
+			case ai == n && bi == n:
+				return 0
+			case ai == n:
+				return -1
+			default:
+				return 1
+			}
+		}
+		remA := a[ai][ao:]
+		remB := b[bi][bo:]
+		k := min(len(remA), len(remB))
+		if c := cmp.Compare(remA[:k], remB[:k]); c != 0 {
+			return c
+		}
+		ao += k
+		bo += k
+	}
 }
 
 func inventoryString(value any) string {
