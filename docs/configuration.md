@@ -8,11 +8,9 @@ reader: operator
 # Configuration
 
 !!! warning "`platform.example.org` is a documentation placeholder"
-    Every request, XRD, and Composition in this repository uses the API group
-    `platform.example.org`. It is not a production API group. Replace it everywhere in the XRDs,
-    Compositions, examples, Argo CD health configuration, and your own request manifests before
-    adopting this API in production. See [Request Schema Reference](reference/request-schema.md)
-    for the per-API fields and admission rules.
+    Choose an API group under a domain you control before adopting this API in production.
+    Follow the [API group replacement checklist](#replace-the-api-group), including the admission
+    policy match rules.
 
 This page describes the platform-owned policy boundary: registered organizations, profiles,
 allowed values, and the public-base/private-environment split. For custom-resource fields and
@@ -98,9 +96,34 @@ when the request's namespace, name, Kubernetes UID, and immutable `spec.profile`
 `deletionAuthorizations`; the list is empty by default, so a consumer cannot authorize deletion by
 selecting a profile.
 
-The API group is not a runtime setting. Replace every occurrence of `platform.example.org` in the
-XRDs, Compositions, examples, tests, Argo CD health configuration, and documentation when making
-a production fork.
+## Replace the API group
+
+The API group is not a runtime setting. Use your chosen group consistently in these fields:
+
+- XRD group-qualified `metadata.name` and `spec.group`.
+- Composition `spec.compositeTypeRef.apiVersion` and each `spec.pipeline[].input.apiVersion`
+  that uses the placeholder group.
+- Each `ValidatingAdmissionPolicy` rule's `spec.matchConstraints.resourceRules[].apiGroups`.
+- Request `apiVersion` in the catalog examples and in your own request manifests, and the Argo CD
+  health customisation keys.
+
+In a fork, also replace the placeholder in the affected source, tests and documentation. In an
+[environment overlay](#public-base-private-environment-overlay), use Kustomize patches for the
+manifest fields. Add the following patch to your overlay's `kustomization.yaml` to set the
+admission policy groups. Substitute your own group for `vending.example.org`. The platform
+policies each have one resource rule. If you add rules, update `apiGroups` on those rules too.
+
+```yaml
+patches:
+  - target:
+      group: admissionregistration.k8s.io
+      version: v1
+      kind: ValidatingAdmissionPolicy
+    patch: |-
+      - op: replace
+        path: /spec/matchConstraints/resourceRules/0/apiGroups
+        value: [vending.example.org]
+```
 
 ## Public base, private environment overlay
 
@@ -115,10 +138,10 @@ The reusable implementation and a live environment have different publication bo
 | Comprehensive request with reserved example identities | Globally unique stack slug, intended recipients, user IDs, groups, and verified fixed-role UIDs |
 
 An Argo CD `Application` can source `platform/` directly from this repository at an immutable
-commit. Its Kustomize patches must replace every XRD group-qualified name, every XRD `spec.group`,
-every Composition `spec.compositeTypeRef.apiVersion`, and the stack Composition input `apiVersion`.
-A second source in the same `Application` can hold the environment `SecretStore`, `ExternalSecrets`,
-and one ProviderConfig/credential Secret per registered organization in every request namespace.
+commit. Follow the [API group replacement checklist](#replace-the-api-group) for the Kustomize
+patches, including the admission policy match rules. A second source in the same `Application`
+can hold the environment `SecretStore`, `ExternalSecrets`, and one ProviderConfig/credential Secret
+per registered organization in every request namespace.
 The copies keep the registry's ProviderConfig name so namespaced references resolve locally. This keeps one Argo owner
 while avoiding a copied platform implementation.
 

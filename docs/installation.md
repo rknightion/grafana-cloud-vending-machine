@@ -12,9 +12,9 @@ See [Migration and adoption](migration-1.0.md) for breaking schema changes acros
 This page covers bootstrapping the platform itself. Once it is installed and healthy, vending a
 stack is the copy-edit-review-commit path in [Getting started](getting-started.md).
 
-Review every manifest and replace `platform.example.org`, the region, repository URLs, secret
-paths, profiles, and the function package reference before treating either path below as
-production. See [Configuration](configuration.md) for platform policy and profiles, and [Request Schema Reference](reference/request-schema.md)
+Review the region, repository URLs, secret paths, profiles and function package reference before
+using either path in production. Follow the [API group replacement checklist](configuration.md#replace-the-api-group),
+including the admission policy match rules. See [Request Schema Reference](reference/request-schema.md)
 for the per-API fields.
 ## Status and pinned versions
 
@@ -103,10 +103,10 @@ Suitable for a disposable or evaluation cluster.
 
 ### 1. Prepare the repository
 
-Fork or copy the repository, choose an API group under a domain you control, and replace
-`platform.example.org` everywhere. Change the repository URLs and function package path to your
-fork. Keep `enabled/` empty until the controllers, provider, secret store, and every registered
-organization `ProviderConfig` is healthy in every namespace that will accept requests.
+Fork or copy the repository and follow the [API group replacement checklist](configuration.md#replace-the-api-group),
+including the admission policy match rules. Change the repository URLs and function package path to
+match your fork. Keep `enabled/` empty until the controllers, provider, secret store, and every
+registered organization `ProviderConfig` is healthy in every namespace that will accept requests.
 
 ### 2. Install Crossplane
 

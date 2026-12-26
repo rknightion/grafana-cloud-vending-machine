@@ -8,11 +8,9 @@ reader: user
 # Getting Started
 
 !!! warning "`platform.example.org` is a documentation placeholder"
-    Every request, XRD, and Composition in this repository uses the API group
-    `platform.example.org`. It is not a production API group. Replace it everywhere — XRDs,
-    Compositions, examples, Argo CD health customizations, and your own documentation — before
-    treating a fork as production. See [Configuration](configuration.md) for platform policy and
-    [Request Schema Reference](reference/request-schema.md) for the per-API fields.
+    Choose an API group under a domain you control. Before adopting the platform, follow the
+    [API group replacement checklist](configuration.md#replace-the-api-group), including the
+    admission policy match rules.
 
 ## Prerequisites
 
@@ -20,8 +18,9 @@ Before you begin, you need:
 
 - A cluster running **Kubernetes 1.30 or later** - required by the cluster-scoped
   `ValidatingAdmissionPolicy` resources installed with the platform. Keep the cloud integrations,
-  Asserts, k6, ML, PDC, and service-account XRDs paired with their named Compositions. A missing or renamed
-  Composition makes that surface's admission binding deny requests.
+  Asserts, k6, ML, PDC, service-account, and stack-consumer XRDs paired with their named
+  Compositions. A missing or renamed Composition makes that surface's admission binding deny
+  requests.
 - A Kubernetes cluster with **Crossplane pinned at 2.3.4** — required for namespaced composite
   resources, namespaced managed resources, and `ManagedResourceActivationPolicy`.
 - **Argo CD**, with `application.resourceTrackingMethod: annotation` set (see
@@ -77,7 +76,7 @@ Review every optional feature. At minimum, replace:
   the reference vocabulary) that becomes part of the output path
   `{outputSecretPrefix}/{organization}/{usage}/{slug}`. It cannot be changed after creation because
   it is part of external credential identity.
-- `platform.example.org`, if you have forked the repository and repointed the API group.
+- `platform.example.org` in the request's `apiVersion`, if your platform uses a different group.
 
 The minimal example:
 

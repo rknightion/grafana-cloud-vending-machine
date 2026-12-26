@@ -8,9 +8,11 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/crossplane/crossplane-runtime/v2/pkg/xcrd"
 	xapiextensionsv1 "github.com/crossplane/crossplane/apis/v2/apiextensions/v1"
@@ -18,6 +20,7 @@ import (
 	apiextensionsv1 "k8s.io/apiextensions-api/pkg/apis/apiextensions/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/util/wait"
 	"k8s.io/apimachinery/pkg/util/yaml"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/envtest"
@@ -353,6 +356,129 @@ func TestAdmissionEnvInstallsAllXRDsAndAdmitsCatalogExamples(t *testing.T) {
 	if got, want := len(representedKinds), implementedKinds; got != want {
 		t.Fatalf("catalog represented kind count = %d, want %d", got, want)
 	}
+}
+
+func TestAdmissionWithCustomAPIGroup(t *testing.T) {
+	const group = "vending.example.org"
+	env := &admissionEnv{paths: []string{renderCustomGroupPlatform(t, group)}}
+	if err := env.Start(t); err != nil {
+		t.Fatalf("start admission environment: %v", err)
+	}
+	t.Cleanup(func() {
+		if err := env.Stop(); err != nil {
+			t.Errorf("stop admission environment: %v", err)
+		}
+	})
+
+	const unknownProfile = "not-configured"
+	integrations := cloudIntegrationAdmissionRequest("customintegrations", 1)
+	setNested(unknownProfile, "spec", "profile")(t, integrations)
+	ml := mlRequest("customml")
+	setNested(unknownProfile, "spec", "profile")(t, ml)
+	consumer := requestObject("GrafanaStackConsumer", unknownProfile, map[string]any{
+		"profile": unknownProfile,
+		"stack":   map[string]any{"slug": "examplestack", "region": "prod-us-central-0"},
+	})
+
+	for _, tc := range []struct {
+		request *unstructured.Unstructured
+		denial  string
+	}{
+		{assertsAdmissionRequest("customasserts", unknownProfile), assertsCapDenial},
+		{integrations, "cloud integration request exceeds the selected platform scrape budget"},
+		{k6AdmissionRequest("customk6", 1000), "load test regular VUs exceed the platform ProjectLimits cap"},
+		{ml, "selected ML profile exceeds its platform-owned maxRunningResources cap"},
+		{pdcAdmissionRequest("teamdemo01", "8760h", "primary"), "PDC token expiresAfter exceeds the Composition maximumTokenLifetime"},
+		{serviceAccountsAdmissionObject("customaccounts", unknownProfile), "service account profile is not configured by the enforced Composition"},
+		{consumer, "selected stack consumer profile is not a complete platform-owned credential configuration"},
+	} {
+		t.Run(tc.request.GetKind(), func(t *testing.T) {
+			t.Parallel()
+			tc.request.SetAPIVersion(group + "/v1beta1")
+			var admissionErr error
+			// Policy and binding informers can lag installation. Dry-run each create
+			// so an early admission does not change the next attempt.
+			err := wait.PollUntilContextTimeout(t.Context(), 100*time.Millisecond, 20*time.Second, true, func(ctx context.Context) (bool, error) {
+				admissionErr = env.client.Create(ctx, tc.request.DeepCopy(), client.DryRunAll)
+				return admissionErr != nil && strings.Contains(admissionErr.Error(), tc.denial), nil
+			})
+			if err != nil {
+				if admissionErr == nil {
+					t.Fatalf("custom-group request was admitted; want denial containing %q", tc.denial)
+				}
+				t.Fatalf("custom-group request returned %v; want denial containing %q", admissionErr, tc.denial)
+			}
+			t.Logf("custom-group admission refused: %v", admissionErr)
+		})
+	}
+}
+
+func renderCustomGroupPlatform(t *testing.T, group string) string {
+	t.Helper()
+	scratch := t.TempDir()
+	base, err := filepath.Abs("..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(base, filepath.Join(scratch, "platform")); err != nil {
+		t.Fatal(err)
+	}
+	guide, err := os.ReadFile("../../docs/configuration.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	overlay := "apiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nresources: [platform]\n"
+	// Include the optional Kustomize patch from the configuration guide.
+	if _, fenced, ok := strings.Cut(string(guide), "\n```yaml\npatches:\n"); ok {
+		patch, _, ok := strings.Cut(fenced, "\n```\n")
+		if !ok {
+			t.Fatal("configuration guide Kustomize patch fence is not closed")
+		}
+		overlay += "patches:\n" + patch + "\n"
+	}
+	if err := os.WriteFile(filepath.Join(scratch, "kustomization.yaml"), []byte(overlay), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "kubectl", "kustomize", scratch)
+	cmd.Env = append(os.Environ(), "KUBECONFIG=/dev/null")
+	rendered, err := cmd.Output()
+	if err != nil {
+		var exit *exec.ExitError
+		if errors.As(err, &exit) {
+			t.Fatalf("render platform overlay: %v: %s", err, exit.Stderr)
+		}
+		t.Fatalf("render platform overlay: %v", err)
+	}
+
+	var manifests bytes.Buffer
+	decoder := yaml.NewYAMLOrJSONDecoder(bytes.NewReader(rendered), 4096)
+	for {
+		var obj unstructured.Unstructured
+		if err := decoder.Decode(&obj.Object); errors.Is(err, io.EOF) {
+			break
+		} else if err != nil {
+			t.Fatal(err)
+		}
+		data, err := obj.MarshalJSON()
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Apply the same group to the XRD names, groups and Composition API versions.
+		switch obj.GetKind() {
+		case "CompositeResourceDefinition", "Composition":
+			data = bytes.ReplaceAll(data, []byte("platform.example.org"), []byte(group))
+		}
+		manifests.WriteString("---\n")
+		manifests.Write(data)
+		manifests.WriteByte('\n')
+	}
+	path := filepath.Join(scratch, "rendered.yaml")
+	if err := os.WriteFile(path, manifests.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
 }
 
 func TestAdmissionEnvRejectsCorruptCELAndAcceptsRestoredXRD(t *testing.T) {

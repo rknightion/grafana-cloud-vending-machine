@@ -28,11 +28,9 @@ The source and issue tracker live on
 **[GitHub](https://github.com/rknightion/grafana-cloud-vending-machine)**.
 
 !!! warning "`platform.example.org` is a documentation placeholder"
-    Every XRD, Composition, example, and page in this documentation uses the API group
-    `platform.example.org`. It is not a production API group, is not resolvable, and is not meant
-    to be used as-is. Replace every occurrence with a domain your organization controls
-    before adopting this API. See [Getting started](getting-started.md) and
-    [Configuration](configuration.md) for where this matters most.
+    Before adopting this API, choose a group under a domain you control. Follow the
+    [API group replacement checklist](configuration.md#replace-the-api-group), including the
+    admission policy match rules.
 
 ## Who this is for
 

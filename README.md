@@ -18,9 +18,9 @@ reports, plugins, incident relay resources, teams, roles, and content access. Th
 `enabled/` directory starts empty, so copying or installing this repository cannot create a stack
 until a user copies an inert catalog example, edits it, reviews the render, and commits the request.
 
-> `platform.example.org` is a documentation placeholder. Replace it with a domain your organization
-> controls in the XRDs, Compositions, examples, Argo CD health configuration, and requests before
-> adopting this API.
+> `platform.example.org` is a documentation placeholder. Before adopting this API, follow the
+> [API group replacement checklist](docs/configuration.md#replace-the-api-group), including the
+> admission policy match rules.
 
 ## Architecture
 
