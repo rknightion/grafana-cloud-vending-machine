@@ -54,7 +54,9 @@ any `http://` endpoint that uses a Secret to HTTPS.
 
 **Outcome: refused** for a request that references an unlisted Secret or host. The
 renderer returns an error and leaves existing composed resources in place. Requests
-that reference no Secret are unaffected.
+that reference no Secret are unaffected by this approval rule, but a datasource connection
+that sets a URL also needs an approved Secret reference. Check the
+[datasource migration steps](reference/request-schema.md#migration-from-v4) before upgrading.
 
 ### The public-dashboard fixed role follows the platform profile
 

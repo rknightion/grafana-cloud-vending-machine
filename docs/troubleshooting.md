@@ -168,11 +168,11 @@ It performs:
 
 - [public-release scanning](security.md#public-release-scanning);
 - repository consistency checks on the platform manifests, examples and documentation;
-- Go formatting, linting, dead-code and module consistency checks;
+- justfile and Go formatting, linting, dead-code and module consistency checks;
 - race-enabled tests with coverage, including admission tests against an envtest API server;
 - go vet;
 - YAML syntax parsing;
-- Kustomize rendering for the platform, AWS examples, and every catalog example.
+- Kustomize rendering for the platform, AWS examples, monitoring overlay, and every catalog example.
 
 The unit tests pin the desired-resource contracts, deterministic external identities, gating behavior for observed IDs, rotating-token parameters, least-privilege scopes, output-document shape, reconciliation modes, OAuth and SAML rendering, SSO Secret references, incident resources, the pinned Role initializer workaround, Team membership, administration and preferences, three-segment custom and fixed-role assignments, whole-target content ACLs, and safe composite status.
 
