@@ -54,11 +54,8 @@ group `platform.example.org`. If a fork has not replaced it consistently, some m
 against the placeholder group while others reference the real one, and the composite resource
 never matches its Composition.
 
-**Fix.** Replace `platform.example.org` in every XRD `spec.group`, every Composition
-`spec.compositeTypeRef.apiVersion`, the stack Composition input `apiVersion`, the examples, and
-your own request manifests. See [Configuration](configuration.md) for platform policy and
-[Request Schema Reference](reference/request-schema.md) for the per-API fields, and [Getting started](getting-started.md)
-for the warning at the top of that flow.
+**Fix.** Follow the [API group replacement checklist](configuration.md#replace-the-api-group).
+Use the same group in the request manifests, platform definitions and admission policy match rules.
 
 ## `PushSecret` fails to create an AWS Secrets Manager target
 
