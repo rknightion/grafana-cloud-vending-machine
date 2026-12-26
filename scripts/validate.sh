@@ -423,6 +423,8 @@ ruby -ryaml -e '
   end
 '
 
+just --fmt --check
+
 (
   cd platform/function
   golangci-lint fmt --diff
@@ -443,6 +445,7 @@ find . -type f \( -name '*.yaml' -o -name '*.yml' \) -not -path './.git/*' -prin
 
 kubectl kustomize platform >/dev/null
 kubectl kustomize deploy/aws >/dev/null
+kubectl kustomize deploy/monitoring >/dev/null
 
 test -f examples/README.md
 

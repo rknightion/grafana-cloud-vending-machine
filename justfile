@@ -4,7 +4,7 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 export ENVTEST_KUBERNETES_VERSION := "1.37.0"
 
 # renovate: datasource=github-releases depName=golangci/golangci-lint
-golangci_lint_version := "2.15.0"
+GOLANGCI_LINT_VERSION := "2.16.0"
 
 # show the task surface
 default:
@@ -17,7 +17,7 @@ setup:
     @command -v kubectl >/dev/null
     @command -v go >/dev/null
     @command -v golangci-lint >/dev/null
-    @actual_lint_version="$(golangci-lint version --short)"; test "$actual_lint_version" = "{{ golangci_lint_version }}" || { echo "Expected golangci-lint {{ golangci_lint_version }}, found $actual_lint_version" >&2; exit 1; }
+    @actual_lint_version="$(golangci-lint version --short)"; test "$actual_lint_version" = "{{ GOLANGCI_LINT_VERSION }}" || { echo "Expected golangci-lint {{ GOLANGCI_LINT_VERSION }}, found $actual_lint_version" >&2; exit 1; }
     @test -x "${KUBEBUILDER_ASSETS:?Run just envtest, then export the KUBEBUILDER_ASSETS path it prints}/kube-apiserver" && test -x "${KUBEBUILDER_ASSETS}/etcd" || { echo 'KUBEBUILDER_ASSETS has no kube-apiserver and etcd. Run just envtest and export the path it prints.' >&2; exit 1; }
     @actual_version="$("${KUBEBUILDER_ASSETS}/kube-apiserver" --version)"; expected_version="Kubernetes v${ENVTEST_KUBERNETES_VERSION}"; test "$actual_version" = "$expected_version" || { echo "Expected envtest $expected_version, found $actual_version" >&2; exit 1; }
     cd platform/function && go mod download
@@ -113,7 +113,7 @@ spec-check:
     "$quint_bin" run "$spec" --backend=typescript --main=oncallidentity_journal --invariant=safetyInvariants --max-samples=250 --max-steps=25 --seed=0x20260380 --verbosity=1
     "$quint_bin" test "$spec" --backend=typescript --main=oncallidentity_journal --seed=0x20260380 --verbosity=1
 
-# THE GATE — exactly what CI runs; byte-for-byte the same script, zero drift
+# run the local validation gate shared with hosted CI
 [group('check')]
 [no-exit-message]
 check:

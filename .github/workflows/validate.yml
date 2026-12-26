@@ -53,10 +53,18 @@ jobs:
         with:
           just-version: '1.60.0'
 
+      - name: Read the golangci-lint pin
+        id: lint-version
+        shell: bash
+        run: |
+          version="$(just --evaluate GOLANGCI_LINT_VERSION)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          printf 'version=v%s\n' "$version" >> "$GITHUB_OUTPUT"
+
       - name: Set up golangci-lint
         uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
         with:
-          version: v2.16.0
+          version: ${{ steps.lint-version.outputs.version }}
           install-only: true
           skip-cache: true
 
