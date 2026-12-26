@@ -527,6 +527,15 @@ non-inherited Query grants are removed, but inherited/fixed/custom/independent g
 and can bypass LBAC. LBAC requires Grafana 11.5 or later plus Cloud or Enterprise entitlement; PDC
 is out of scope and namespace uniqueness is not cluster-wide.
 
+#### Migration from v4
+
+Before upgrading, check every request that sets `spec.datasource.connection.url`. The renderer
+now requires `httpHeadersSecretRef` or `secureJsonDataEncodedSecretRef` in the same connection.
+Ask the platform owner to approve each referenced Secret for the request namespace and HTTPS
+host (including any port) in [`approvedCredentials`](../configuration.md#approved-request-credentials).
+Add the reference alongside the URL, or omit the URL if the request does not manage it.
+Requests without a connection need no change.
+
 ### `GrafanaProvisioningConnection`
 
 This opt-in preview API renders an ExternalSecret, a `SecurevalueV1Beta1`, and then a
@@ -549,7 +558,8 @@ removes the composed child but the standard policy does not request external Del
 
 ### Role safety
 
-`GrafanaCustomRoleBinding` and `GrafanaTeamAccess` filter the exact
+`GrafanaCustomRoleBinding` and `GrafanaTeamAccess` wait for the referenced stack's profile
+before rendering custom roles and their assignments. They filter the exact
 `dashboards.public:write` action from custom roles unless the referenced stack's platform-owned
 profile is in `publicDashboardProfiles`; request authors cannot grant that exception. The same rule
 refuses the fixed role that grants this action, `fixed:dashboards.public:writer` (UID

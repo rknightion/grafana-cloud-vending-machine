@@ -40,12 +40,23 @@ func renderRoleBindingWithPlatformProfile(xr map[string]any, stackProfile string
 	if name == "" || namespace == "" || stackName == "" || teamName == "" || len(groups) == 0 || roleName == "" || roleUID == "" || len(permissions) == 0 {
 		return nil, errors.New("role binding must set metadata name and namespace, stackRef.name, team name/groups, and role name/uid/permissions")
 	}
+	teamResourceName := name + "-team"
+
+	desired := map[resource.Name]*resource.DesiredComposed{}
+	desired["team"] = newDesired("oss.grafana.m.crossplane.io/v1alpha1", "Team", namespace, teamResourceName, nil,
+		map[string]any{
+			"managementPolicies": managementPolicies,
+			"forProvider":        map[string]any{"name": teamName, "teamSync": []any{map[string]any{"groups": groups}}},
+			"providerConfigRef":  map[string]any{"kind": "ProviderConfig", "name": stackName},
+		})
+	if stackProfile == "" {
+		return desired, nil
+	}
 	permissions = filterPublicDashboardPermissions(permissions, stackProfile, publicDashboardProfiles)
 	if len(permissions) == 0 || publicDashboardFixedRoleRefused(roleUID, stackProfile, publicDashboardProfiles) {
 		return nil, errors.Errorf("role %q has no permitted permissions", roleName)
 	}
 
-	teamResourceName := name + "-team"
 	roleResourceName := name + "-role"
 	roleParams := map[string]any{
 		"name": roleName, "uid": roleUID, "global": false, "autoIncrementVersion": false, "permissions": permissions,
@@ -56,14 +67,6 @@ func renderRoleBindingWithPlatformProfile(xr map[string]any, stackProfile string
 	if displayName, ok := role["displayName"].(string); ok && displayName != "" {
 		roleParams["displayName"] = displayName
 	}
-
-	desired := map[resource.Name]*resource.DesiredComposed{}
-	desired["team"] = newDesired("oss.grafana.m.crossplane.io/v1alpha1", "Team", namespace, teamResourceName, nil,
-		map[string]any{
-			"managementPolicies": managementPolicies,
-			"forProvider":        map[string]any{"name": teamName, "teamSync": []any{map[string]any{"groups": groups}}},
-			"providerConfigRef":  map[string]any{"kind": "ProviderConfig", "name": stackName},
-		})
 	desired["role"] = newDesired("enterprise.grafana.m.crossplane.io/v1alpha1", "Role", namespace, roleResourceName,
 		map[string]any{"crossplane.io/external-name": roleUID},
 		map[string]any{
@@ -138,6 +141,9 @@ func renderTeamAccessWithPlatformProfile(xr map[string]any, observed map[resourc
 		permissions, _ := role["permissions"].([]any)
 		if roleName == "" || roleUID == "" || len(permissions) == 0 {
 			return nil, errors.Errorf("customRoles[%d] must set name, uid, and permissions", index)
+		}
+		if stackProfile == "" {
+			continue
 		}
 		permissions = filterPublicDashboardPermissions(permissions, stackProfile, publicDashboardProfiles)
 		if len(permissions) == 0 || publicDashboardFixedRoleRefused(roleUID, stackProfile, publicDashboardProfiles) {
