@@ -90,6 +90,7 @@ spec:
   displayName: Example Grafana Cloud stack
   slug: replacewithunique01
   region: prod-us-central-0
+  organization: example-primary
   usage: development
   profile: standard
   baselineDashboards:

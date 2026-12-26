@@ -12,7 +12,7 @@ Use this example for a SAML integration whose metadata, assertion attributes, ro
 
 ## Values to replace
 
-- Replace `platform.example.org`, every `replacewithunique05` occurrence, the region, usage, profile, and display name. In the reference, `usage` must be the immutable platform vocabulary `development` or `production` and forms part of `{outputSecretPrefix}/{region}/{usage}/{slug}`.
+- Replace `platform.example.org`, every `replacewithunique05` occurrence, the region, usage, profile, and display name. In the reference, `usage` must be the immutable platform vocabulary `development` or `production` and forms part of `{outputSecretPrefix}/{organization}/{usage}/{slug}`.
 - Replace `example-saml` with an approved Composition profile containing the real metadata and mapping. Do not put signing keys in the request or Git.
 
 ## Reconciliation
