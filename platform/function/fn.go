@@ -317,6 +317,18 @@ func gateAccessResources(req *fnv1.RunFunctionRequest, rsp *fnv1.RunFunctionResp
 	if err != nil {
 		return nil, false, err
 	}
+	// The first pass must return the selector so Crossplane can fetch the stack.
+	// An empty lookup on the next pass is conclusive for this reconciliation:
+	// stop apply if custom roles or their assignments are waiting for a profile.
+	if stack, fetched := req.GetRequiredResources()[referencedStackRequirement]; fetched && len(stack.GetItems()) == 0 {
+		for name := range observed {
+			bound := xr["kind"] == "GrafanaCustomRoleBinding" && (name == "role" || name == "role-assignment")
+			custom := xr["kind"] == "GrafanaTeamAccess" && strings.HasPrefix(string(name), "custom-role-")
+			if bound || custom {
+				return nil, false, errors.New("waiting for referenced stack profile; preserving existing composed resources")
+			}
+		}
+	}
 	desired := map[resource.Name]*resource.DesiredComposed{}
 	if assistantGovernanceChildrenBlocked(xr, observed) {
 		// The normal access gate intentionally retains an already-observed child

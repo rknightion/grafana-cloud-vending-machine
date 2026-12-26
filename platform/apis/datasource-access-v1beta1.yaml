@@ -91,6 +91,7 @@ spec:
                             - proxy
                             - direct
                         url:
+                          description: The renderer requires httpHeadersSecretRef or secureJsonDataEncodedSecretRef with this HTTPS URL. Each reference needs platform approval for the host.
                           type: string
                           minLength: 1
                           maxLength: 2048

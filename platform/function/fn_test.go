@@ -1003,6 +1003,68 @@ func TestPublicDashboardWriteRequiresAnAllowedReferencedStackProfile(t *testing.
 	}
 }
 
+func TestCustomRoleProfileResolution(t *testing.T) {
+	const input = `{"spec":{"publicDashboardProfiles":["public-dashboards"]}}`
+	role := map[string]any{"name": "example-publisher", "uid": "publisher", "permissions": []any{
+		map[string]any{"action": "dashboards.public:write", "scope": "dashboards:uid:public-example"},
+	}}
+	for _, kind := range []string{"GrafanaCustomRoleBinding", "GrafanaTeamAccess"} {
+		t.Run(kind, func(t *testing.T) {
+			team := map[string]any{"name": "Example Publishers"}
+			spec := map[string]any{"stackRef": map[string]any{"name": "teamdemo01"}, "team": team}
+			key := "role"
+			if kind == "GrafanaCustomRoleBinding" {
+				team["groups"] = []any{"example"}
+				spec["role"] = role
+			} else {
+				spec["customRoles"] = []any{role}
+				key = "custom-role-" + stableResourceSuffix("publisher")
+			}
+			claim := mustJSON(map[string]any{
+				"apiVersion": "platform.example.org/v1beta1", "kind": kind, "spec": spec,
+				"metadata": map[string]any{"name": "example-publisher", "namespace": "grafana-vending"},
+			})
+			assignment := "role-assignment"
+			if kind == "GrafanaTeamAccess" {
+				assignment = "custom-role-assignment-" + stableResourceSuffix("publisher")
+			}
+			observed := map[string]*fnv1.Resource{key: observedResource(`{"kind":"Role"}`)}
+			call := func(stack *fnv1.Resources) *fnv1.RunFunctionResponse {
+				return callFunctionWithRequiredResourcesAndInput(t, claim, observed, stack, requiredResourceCapabilities(), input)
+			}
+			pending := call(nil)
+			if fatal := fatalResult(pending); fatal != "" || pending.GetRequirements().GetResources()[referencedStackRequirement] == nil {
+				t.Fatalf("want stack requirement without refusal, got fatal %q", fatal)
+			}
+			if pending.GetDesired().GetResources()[key] != nil {
+				t.Fatal("custom role emitted before profile resolution")
+			}
+			existing := observed
+			for _, child := range []string{key, assignment} {
+				observed = map[string]*fnv1.Resource{child: observedResource(`{"metadata":{"name":"existing"}}`)}
+				missing := call(&fnv1.Resources{})
+				if fatal := fatalResult(missing); !strings.Contains(fatal, "preserving existing composed resources") {
+					t.Errorf("empty stack lookup with observed %s: want apply stopped, got fatal %q", child, fatal)
+				}
+			}
+			observed = nil
+			missing := call(&fnv1.Resources{})
+			if fatal := fatalResult(missing); fatal != "" || len(missing.GetDesired().GetResources()) != 0 {
+				t.Fatalf("new request should wait for stack with no children, got fatal %q", fatal)
+			}
+			observed = existing
+			allowed := call(requiredStackResourceWithProfile("teamdemo01", "grafana-vending", "True", "public-dashboards"))
+			if got := renderedRolePermissions(t, allowed, key); len(got) != 1 || got[0].(map[string]any)["action"] != "dashboards.public:write" {
+				t.Fatalf("allowed role permissions = %v", got)
+			}
+			denied := call(requiredStackResourceWithProfile("teamdemo01", "grafana-vending", "True", "standard"))
+			if fatal := fatalResult(denied); !strings.Contains(fatal, `"example-publisher" has no permitted permissions`) || denied.GetDesired().GetResources()[key] != nil {
+				t.Fatalf("want named refusal without a role, got fatal %q", fatal)
+			}
+		})
+	}
+}
+
 func TestPublicDashboardFixedRoleRequiresAnAllowedReferencedStackProfile(t *testing.T) {
 	const (
 		publicUID  = "fixed_f_GHHRBciaqESXfGz2oCcooqHxs"
