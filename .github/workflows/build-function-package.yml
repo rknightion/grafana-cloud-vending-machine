@@ -1,0 +1,130 @@
+name: Build Grafana vending function package
+
+on:
+  workflow_call: {}
+
+# The caller grants package writes only to the main-branch publication build.
+env:
+  CROSSPLANE_VERSION: v2.3.4
+  CROSSPLANE_LINUX_AMD64_SHA256: 6423a01981a701315cbf978a6dbcd45575f6b881bc80f4c25f9c09dd403bc1c5
+  CROSSPLANE_LINUX_ARM64_SHA256: 0f337337642b5ef91924db0f43496bbf2cc7653855820a813af1d68c2d34d37e
+  XPKG: ghcr.io/rknightion/grafana-cloud-vending-machine/function-grafana-vending
+
+jobs:
+  build:
+    name: Build ${{ matrix.arch }} package
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    env:
+      PACKAGE_ARCH: ${{ matrix.arch }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-26.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # Pull requests read the public registry cache anonymously.
+      - name: Log in to GitHub Container Registry
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build runtime image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: platform/function
+          platforms: linux/${{ matrix.arch }}
+          target: image
+          # Keep the build cache outside the repository's Actions cache quota.
+          cache-from: type=registry,ref=${{ env.XPKG }}:buildcache-${{ matrix.arch }}
+          cache-to: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && format('type=registry,ref={0}:buildcache-{1},mode=max', env.XPKG, matrix.arch) || '' }}
+          outputs: type=docker,dest=${{ github.workspace }}/runtime-${{ matrix.arch }}.tar
+
+      - name: Install verified Trivy release
+        env:
+          RUNNER_ARCH: ${{ runner.arch }}
+        run: |
+          set -euo pipefail
+          version=0.70.0
+          case "$RUNNER_ARCH" in
+            X64) arch=Linux-64bit ;;
+            ARM64) arch=Linux-ARM64 ;;
+            *) echo "Unsupported Trivy runner architecture: $RUNNER_ARCH" >&2; exit 1 ;;
+          esac
+          scratch=$(mktemp -d "$RUNNER_TEMP/trivy-download.XXXXXX")
+          trap 'rm -rf "$scratch"' EXIT
+          asset="trivy_${version}_${arch}.tar.gz"
+          base="https://github.com/aquasecurity/trivy/releases/download/v${version}"
+          for name in "$asset" "trivy_${version}_checksums.txt"; do
+            curl --retry 5 --retry-all-errors --retry-delay 2 --retry-max-time 120 \
+              --connect-timeout 20 --max-time 60 --fail --location --silent --show-error \
+              --proto '=https' --proto-redir '=https' --output "$scratch/$name" "$base/$name"
+          done
+          cd "$scratch"
+          awk -v asset="$asset" '$2 == asset {print}' "trivy_${version}_checksums.txt" > selected.sha256
+          test "$(wc -l < selected.sha256)" -eq 1
+          sha256sum --check --strict selected.sha256
+          tar -xzf "$asset" trivy
+          install -d "$RUNNER_TEMP/trivy-bin"
+          install -m 0755 trivy "$RUNNER_TEMP/trivy-bin/trivy"
+          "$RUNNER_TEMP/trivy-bin/trivy" --version
+          echo "$RUNNER_TEMP/trivy-bin" >> "$GITHUB_PATH"
+
+      # Fail on a HIGH or CRITICAL vulnerability with a fix in the embedded image.
+      - name: Scan runtime image for known vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          skip-setup-trivy: true
+          input: ${{ github.workspace }}/runtime-${{ matrix.arch }}.tar
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          exit-code: "1"
+          ignore-unfixed: true
+          format: table
+          cache: false
+
+      - name: Install pinned Crossplane CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "${PACKAGE_ARCH}:$(uname -m)" in
+            amd64:x86_64) checksum="$CROSSPLANE_LINUX_AMD64_SHA256" ;;
+            arm64:aarch64) checksum="$CROSSPLANE_LINUX_ARM64_SHA256" ;;
+            *) echo "Runner architecture does not match package architecture ${PACKAGE_ARCH}" >&2; exit 1 ;;
+          esac
+          curl --fail --silent --show-error --location \
+            "https://releases.crossplane.io/stable/${CROSSPLANE_VERSION}/bin/linux_${PACKAGE_ARCH}/crank" \
+            --output crossplane
+          printf '%s  crossplane\n' "$checksum" | sha256sum --check
+          chmod +x crossplane
+
+      - name: Build single-platform package
+        run: |
+          ./crossplane xpkg build \
+            --package-file="function-grafana-vending-${PACKAGE_ARCH}.xpkg" \
+            --package-root=platform/function/package \
+            --embed-runtime-image-tarball="runtime-${PACKAGE_ARCH}.tar"
+
+      # Only publication and manual verification need the assembled files after this job.
+      - name: Upload single-platform package
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: grafana-vending-${{ matrix.arch }}
+          path: function-grafana-vending-${{ matrix.arch }}.xpkg
+          if-no-files-found: error
+          retention-days: 1
