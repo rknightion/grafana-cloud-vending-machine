@@ -1024,6 +1024,10 @@ func TestCustomRoleProfileResolution(t *testing.T) {
 				"apiVersion": "platform.example.org/v1beta1", "kind": kind, "spec": spec,
 				"metadata": map[string]any{"name": "example-publisher", "namespace": "grafana-vending"},
 			})
+			assignment := "role-assignment"
+			if kind == "GrafanaTeamAccess" {
+				assignment = "custom-role-assignment-" + stableResourceSuffix("publisher")
+			}
 			observed := map[string]*fnv1.Resource{key: observedResource(`{"kind":"Role"}`)}
 			call := func(stack *fnv1.Resources) *fnv1.RunFunctionResponse {
 				return callFunctionWithRequiredResourcesAndInput(t, claim, observed, stack, requiredResourceCapabilities(), input)
@@ -1035,6 +1039,20 @@ func TestCustomRoleProfileResolution(t *testing.T) {
 			if pending.GetDesired().GetResources()[key] != nil {
 				t.Fatal("custom role emitted before profile resolution")
 			}
+			existing := observed
+			for _, child := range []string{key, assignment} {
+				observed = map[string]*fnv1.Resource{child: observedResource(`{"metadata":{"name":"existing"}}`)}
+				missing := call(&fnv1.Resources{})
+				if fatal := fatalResult(missing); !strings.Contains(fatal, "preserving existing composed resources") {
+					t.Errorf("empty stack lookup with observed %s: want apply stopped, got fatal %q", child, fatal)
+				}
+			}
+			observed = nil
+			missing := call(&fnv1.Resources{})
+			if fatal := fatalResult(missing); fatal != "" || len(missing.GetDesired().GetResources()) != 0 {
+				t.Fatalf("new request should wait for stack with no children, got fatal %q", fatal)
+			}
+			observed = existing
 			allowed := call(requiredStackResourceWithProfile("teamdemo01", "grafana-vending", "True", "public-dashboards"))
 			if got := renderedRolePermissions(t, allowed, key); len(got) != 1 || got[0].(map[string]any)["action"] != "dashboards.public:write" {
 				t.Fatalf("allowed role permissions = %v", got)
