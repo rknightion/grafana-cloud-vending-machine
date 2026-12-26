@@ -60,9 +60,13 @@ configs:
             return health
           end
           local stack_wait
+          local child_sync_failure
           for _, condition in ipairs(obj.status.conditions) do
             if condition.type == "ReferencedStackReady" and condition.status == "False" then
               stack_wait = condition.message or condition.reason
+            end
+            if condition.type == "ManagedChildSyncHealthy" and condition.status == "False" then
+              child_sync_failure = condition.message or condition.reason
             end
             if condition.type == "Synced" and condition.status == "False" then
               health.status = "Degraded"
@@ -76,6 +80,8 @@ configs:
           end
           if health.status == "Progressing" and stack_wait ~= nil then
             health.message = stack_wait
+          elseif child_sync_failure ~= nil then
+            health.message = child_sync_failure
           end
           return health
     resource.exclusions: |

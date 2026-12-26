@@ -19,6 +19,7 @@ import (
 	"github.com/crossplane/function-sdk-go/resource/composite"
 	"github.com/crossplane/function-sdk-go/response"
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/util/validation"
 )
 
 // Function renders the managed resources for the Grafana vending APIs.
@@ -109,7 +110,8 @@ func (f *Function) RunFunction(_ context.Context, req *fnv1.RunFunctionRequest) 
 	if clock == nil {
 		clock = time.Now
 	}
-	config[reconcileTimeConfigKey] = clock().UTC()
+	now := clock().UTC()
+	config[reconcileTimeConfigKey] = now
 
 	content := xr.Resource.UnstructuredContent()
 	kind, _ := content["kind"].(string)
@@ -308,7 +310,9 @@ func (f *Function) RunFunction(_ context.Context, req *fnv1.RunFunctionRequest) 
 	}
 	if err := response.SetDesiredComposedResources(rsp, desired); err != nil {
 		response.Fatal(rsp, errors.New("cannot serialize desired composed resources"))
+		return rsp, nil
 	}
+	reportManagedChildSync(rsp, desired, observed, now)
 
 	return rsp, nil
 }
@@ -570,6 +574,43 @@ func markObservedResourcesReady(desired map[resource.Name]*resource.DesiredCompo
 		}
 		desiredResource.Ready = resource.ReadyTrue
 	}
+}
+
+const managedChildSyncGrace = 10 * time.Minute
+
+func reportManagedChildSync(rsp *fnv1.RunFunctionResponse, desired map[resource.Name]*resource.DesiredComposed, observed map[resource.Name]resource.ObservedComposed, now time.Time) {
+	const condition = "ManagedChildSyncHealthy"
+	cutoff := now.Add(-managedChildSyncGrace)
+	var failing []string
+	for key, d := range desired {
+		child := observed[key].Resource
+		if child == nil || d == nil || d.Resource == nil {
+			continue
+		}
+		gvk := d.Resource.GroupVersionKind()
+		if !strings.HasSuffix(gvk.Group, ".grafana.m.crossplane.io") || child.GroupVersionKind() != gvk {
+			continue
+		}
+		synced := child.GetCondition(xpv2.TypeSynced)
+		if synced.Status != corev1.ConditionFalse || synced.LastTransitionTime.IsZero() || synced.LastTransitionTime.Time.After(cutoff) {
+			continue
+		}
+		// Use Kubernetes child identities, never provider diagnostics or spec.
+		if name := child.GetName(); len(validation.IsDNS1123Subdomain(name)) == 0 {
+			failing = append(failing, gvk.Kind+"/"+name)
+		}
+	}
+	if len(failing) == 0 {
+		response.ConditionTrue(rsp, condition, "NoPersistentSyncFailures").WithMessage("No persistent managed child sync failures observed").TargetCompositeAndClaim()
+		return
+	}
+	slices.Sort(failing)
+	const maxReportedChildren = 10
+	detail := strings.Join(failing[:min(maxReportedChildren, len(failing))], ", ")
+	if extra := len(failing) - maxReportedChildren; extra > 0 {
+		detail += fmt.Sprintf(" (%d more)", extra)
+	}
+	response.ConditionFalse(rsp, condition, "PersistentSyncFailure").WithMessage("Managed children still not synced: " + detail).TargetCompositeAndClaim()
 }
 
 func observedExists(observed map[resource.Name]resource.ObservedComposed, name resource.Name) bool {
