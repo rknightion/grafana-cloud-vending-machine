@@ -12,7 +12,7 @@ Use this example for Azure AD OAuth with group-aware Grafana role mapping contro
 
 ## Values to replace
 
-- Replace `platform.example.org`, every `replacewithunique06` occurrence, the region, usage, profile, and display name. In the reference, `usage` must be the immutable platform vocabulary `development` or `production` and forms part of `{outputSecretPrefix}/{region}/{usage}/{slug}`.
+- Replace `platform.example.org`, every `replacewithunique06` occurrence, the region, usage, profile, and display name. In the reference, `usage` must be the immutable platform vocabulary `development` or `production` and forms part of `{outputSecretPrefix}/{organization}/{usage}/{slug}`.
 - Replace `example-azuread` with the approved Composition profile. Keep credentials and tenant endpoints in platform policy and external Secrets, not in the request.
 
 ## Reconciliation

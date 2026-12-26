@@ -27,6 +27,7 @@ func resolveAlertingReceivers(req *fnv1.RunFunctionRequest, rsp *fnv1.RunFunctio
 	spec, _ := resolved["spec"].(map[string]any)
 	meta, _ := resolved["metadata"].(map[string]any)
 	namespace := stringValue(meta, "namespace", "")
+	apiVersion, _ := xr["apiVersion"].(string)
 	points, _ := spec["contactPoints"].([]any)
 	ready := true
 	for _, raw := range points {
@@ -43,6 +44,9 @@ func resolveAlertingReceivers(req *fnv1.RunFunctionRequest, rsp *fnv1.RunFunctio
 		if name == "" || namespace == "" {
 			return nil, false, fmt.Errorf("onCallRef requires a name and request namespace")
 		}
+		if apiVersion == "" {
+			return nil, false, fmt.Errorf("onCallRef requires the request apiVersion")
+		}
 		if rsp.Requirements == nil {
 			rsp.Requirements = &fnv1.Requirements{}
 		}
@@ -50,7 +54,7 @@ func resolveAlertingReceivers(req *fnv1.RunFunctionRequest, rsp *fnv1.RunFunctio
 			rsp.Requirements.Resources = map[string]*fnv1.ResourceSelector{}
 		}
 		key := "oncall-receiver-" + name
-		rsp.Requirements.Resources[key] = &fnv1.ResourceSelector{ApiVersion: "platform.example.org/v1beta1", Kind: "GrafanaOnCall", Namespace: &namespace, Match: &fnv1.ResourceSelector_MatchName{MatchName: name}}
+		rsp.Requirements.Resources[key] = &fnv1.ResourceSelector{ApiVersion: apiVersion, Kind: "GrafanaOnCall", Namespace: &namespace, Match: &fnv1.ResourceSelector_MatchName{MatchName: name}}
 		items, available, err := request.GetRequiredResource(req, key)
 		if err != nil {
 			return nil, false, fmt.Errorf("cannot resolve OnCall receiver")
@@ -64,7 +68,7 @@ func resolveAlertingReceivers(req *fnv1.RunFunctionRequest, rsp *fnv1.RunFunctio
 		}
 		object := items[0].Resource.UnstructuredContent()
 		om, _ := object["metadata"].(map[string]any)
-		if object["apiVersion"] != "platform.example.org/v1beta1" || object["kind"] != "GrafanaOnCall" || om["name"] != name || om["namespace"] != namespace || accessStackReference(object) != accessStackReference(xr) {
+		if object["apiVersion"] != apiVersion || object["kind"] != "GrafanaOnCall" || om["name"] != name || om["namespace"] != namespace || accessStackReference(object) != accessStackReference(xr) {
 			return nil, false, fmt.Errorf("onCallRef identity or stack binding mismatch")
 		}
 		status, _ := object["status"].(map[string]any)

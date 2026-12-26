@@ -203,6 +203,65 @@ func TestAlertingJoinAtAPIServer(t *testing.T) {
 	}
 }
 
+func TestAlertingRoutingJoinWithCustomAPIGroup(t *testing.T) {
+	const apiVersion = "vending.example.org/v1beta1"
+	const lookup = "oncall-receiver-teamdemo01"
+	claim := alertingRoutingRequest("teamdemo01")
+	claim.SetAPIVersion(apiVersion)
+	claim.Object["spec"].(map[string]any)["contactPoints"].([]any)[0] = map[string]any{
+		"name": "operations", "onCallRef": map[string]any{"name": "teamdemo01"},
+	}
+	stack := requiredStackResource(claim.GetName(), claim.GetNamespace(), "True")
+	stackObject := stack.Items[0].Resource.AsMap()
+	stackObject["apiVersion"] = apiVersion
+	stack.Items[0].Resource = resource.MustStructJSON(mustJSON(stackObject))
+	req := &fnv1.RunFunctionRequest{
+		Meta:              &fnv1.RequestMeta{Capabilities: requiredResourceCapabilities()},
+		Observed:          &fnv1.State{Composite: &fnv1.Resource{Resource: resource.MustStructJSON(mustJSON(claim.Object))}},
+		RequiredResources: map[string]*fnv1.Resources{referencedStackRequirement: stack},
+	}
+	fn := &Function{log: logging.NewNopLogger()}
+	rsp, err := fn.RunFunction(t.Context(), req)
+	if err != nil || fatalResult(rsp) != "" {
+		t.Fatalf("OnCall lookup failed: %v %s", err, fatalResult(rsp))
+	}
+	selector := rsp.GetRequirements().GetResources()[lookup]
+	if got := selector.GetApiVersion(); got != apiVersion {
+		t.Errorf("OnCall selector apiVersion = %q, want %q", got, apiVersion)
+	}
+	const address = "fixture-integration@example.invalid"
+	receiver := map[string]any{
+		"apiVersion": apiVersion,
+		"kind":       "GrafanaOnCall",
+		"metadata":   map[string]any{"name": claim.GetName(), "namespace": claim.GetNamespace(), "generation": 1},
+		"spec":       map[string]any{"stackRef": map[string]any{"name": claim.GetName()}},
+		"status": map[string]any{
+			"conditions":    []any{map[string]any{"type": "Ready", "status": "True"}},
+			"alertReceiver": map[string]any{"stackName": claim.GetName(), "address": address, "integrationID": "fixture-integration", "observedGeneration": 1},
+		},
+	}
+	req.RequiredResources[lookup] = &fnv1.Resources{Items: []*fnv1.Resource{{Resource: resource.MustStructJSON(mustJSON(receiver))}}}
+	rsp, err = fn.RunFunction(t.Context(), req)
+	if err != nil || fatalResult(rsp) != "" {
+		t.Fatalf("custom-group OnCall join failed: %v %s", err, fatalResult(rsp))
+	}
+	child := rsp.GetDesired().GetResources()["contact-point-operations"].GetResource()
+	if child == nil {
+		t.Fatal("custom-group OnCall join did not render a contact point")
+	}
+	params := nestedMap(t, child.AsMap(), "spec", "forProvider")
+	if got := params["email"].([]any)[0].(map[string]any)["addresses"].([]any)[0]; got != address {
+		t.Errorf("contact point address = %v, want %q", got, address)
+	}
+
+	receiver["apiVersion"] = "platform.example.org/v1beta1"
+	req.RequiredResources[lookup].Items[0].Resource = resource.MustStructJSON(mustJSON(receiver))
+	rsp, err = fn.RunFunction(t.Context(), req)
+	if err != nil || fatalResult(rsp) != "onCallRef identity or stack binding mismatch" {
+		t.Fatalf("foreign-group OnCall lookup was not refused: %v %s", err, fatalResult(rsp))
+	}
+}
+
 func TestOnCallReceiverStatusRefusesUnusableObservations(t *testing.T) {
 	xr := map[string]any{
 		"metadata": map[string]any{"generation": int64(1)},

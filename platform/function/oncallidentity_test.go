@@ -14,10 +14,13 @@ import (
 // A trace observes only preceding desired outputs. Journal writes are persisted
 // separately, so a returned phase cannot become authority in its own invocation.
 func TestOnCallIdentityMigrationTrace(t *testing.T) {
-	for _, mode := range []string{"forward", "committed-opt-out", "closed-admission", "unresolved-absence", "reverse", "cancellation", "prepared-cancellation"} {
+	for _, mode := range []string{"forward", "custom-group", "committed-opt-out", "closed-admission", "unresolved-absence", "reverse", "cancellation", "prepared-cancellation"} {
 		t.Run(mode, func(t *testing.T) {
 			xr := onCallTestXR()
 			xr["apiVersion"] = "platform.example.org/v1beta1"
+			if mode == "custom-group" {
+				xr["apiVersion"] = "vending.example.org/v1beta1"
+			}
 			xr["kind"] = "GrafanaOnCall"
 			meta := xr["metadata"].(map[string]any)
 			meta["uid"] = "owner-fixture"
@@ -27,7 +30,11 @@ func TestOnCallIdentityMigrationTrace(t *testing.T) {
 			if mode == "cancellation" {
 				xr["spec"].(map[string]any)["route"] = map[string]any{"match": "all", "channelId": "C12345678"}
 			}
-			req := &fnv1.RunFunctionRequest{RequiredResources: map[string]*fnv1.Resources{referencedStackRequirement: requiredStackResource("stackdemo", "grafana-vending", "True")}}
+			stack := requiredStackResource("stackdemo", "grafana-vending", "True")
+			obj := stack.Items[0].Resource.AsMap()
+			obj["apiVersion"] = xr["apiVersion"]
+			stack.Items[0].Resource = resource.MustStructJSON(mustJSON(obj))
+			req := &fnv1.RunFunctionRequest{RequiredResources: map[string]*fnv1.Resources{referencedStackRequirement: stack}}
 			var previousPhase string
 			changed, cancelled, reversed := false, false, false
 			for step := 0; step < 40; step++ {
@@ -208,7 +215,7 @@ func identityObserve(t *testing.T, xr map[string]any, desired map[resource.Name]
 			uid = "uid-" + string(key)
 		}
 		m["uid"] = uid
-		m["ownerReferences"] = []any{map[string]any{"apiVersion": "platform.example.org/v1beta1", "kind": "GrafanaOnCall", "name": xr["metadata"].(map[string]any)["name"], "uid": "owner-fixture", "controller": true}}
+		m["ownerReferences"] = []any{map[string]any{"apiVersion": stringValue(xr, "apiVersion", "platform.example.org/v1beta1"), "kind": "GrafanaOnCall", "name": xr["metadata"].(map[string]any)["name"], "uid": "owner-fixture", "controller": true}}
 		spec := obj["spec"].(map[string]any)
 		p, _ := spec["forProvider"].(map[string]any)
 		at := map[string]any{}

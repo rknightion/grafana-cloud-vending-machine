@@ -358,6 +358,63 @@ func TestAdmissionEnvInstallsAllXRDsAndAdmitsCatalogExamples(t *testing.T) {
 	}
 }
 
+func TestQuickstartStackRequestAdmission(t *testing.T) {
+	guide, err := os.ReadFile("../../docs/getting-started.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, fenced, ok := strings.Cut(string(guide), "\n```yaml\n")
+	if !ok {
+		t.Fatal("getting-started guide has no YAML example")
+	}
+	snippet, _, ok := strings.Cut(fenced, "\n```\n")
+	if !ok {
+		t.Fatal("getting-started YAML fence is not closed")
+	}
+	obj := &unstructured.Unstructured{}
+	if err := yaml.Unmarshal([]byte(snippet), &obj.Object); err != nil {
+		t.Fatal(err)
+	}
+	if obj.GetKind() != "GrafanaCloudStackRequest" {
+		t.Fatalf("quickstart example kind = %q, want GrafanaCloudStackRequest", obj.GetKind())
+	}
+
+	env := &admissionEnv{paths: []string{"../apis/stack-v1beta1.yaml"}}
+	if err := env.Start(t); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := env.Stop(); err != nil {
+			t.Error(err)
+		}
+	})
+	ns := &unstructured.Unstructured{Object: map[string]any{
+		"apiVersion": "v1", "kind": "Namespace", "metadata": map[string]any{"name": obj.GetNamespace()},
+	}}
+	if err := env.Apply(t.Context(), ns); err != nil {
+		t.Fatal(err)
+	}
+	if err := env.client.Create(t.Context(), obj, client.DryRunAll); err != nil {
+		t.Fatalf("quickstart stack request admission: %v", err)
+	}
+}
+
+func TestCatalogReadmesDoNotUseRegionInOutputSecretPath(t *testing.T) {
+	paths, err := filepath.Glob("../../examples/catalog/*/README.md")
+	if err != nil || len(paths) == 0 {
+		t.Fatalf("find catalog READMEs: %d paths, error %v", len(paths), err)
+	}
+	for _, path := range paths {
+		readme, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if bytes.Contains(readme, []byte("{region}/{usage}")) {
+			t.Errorf("%s documents an obsolete region-based output-secret path", path)
+		}
+	}
+}
+
 func TestAdmissionWithCustomAPIGroup(t *testing.T) {
 	const group = "vending.example.org"
 	env := &admissionEnv{paths: []string{renderCustomGroupPlatform(t, group)}}

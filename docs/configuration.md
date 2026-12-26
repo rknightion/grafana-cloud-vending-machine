@@ -98,7 +98,9 @@ selecting a profile.
 
 ## Replace the API group
 
-The API group is not a runtime setting. Use your chosen group consistently in these fields:
+You do not need a runtime setting or a separate function build for your API group. The function
+uses the observed request's `apiVersion` for related vending APIs. Use your chosen group
+consistently in these fields, and keep the API version the same across the vending manifests:
 
 - XRD group-qualified `metadata.name` and `spec.group`.
 - Composition `spec.compositeTypeRef.apiVersion` and each `spec.pipeline[].input.apiVersion`
@@ -107,9 +109,8 @@ The API group is not a runtime setting. Use your chosen group consistently in th
 - Request `apiVersion` in the catalog examples and in your own request manifests, and the Argo CD
   health customisation keys.
 
-In a fork, also replace the placeholder in the affected source, tests and documentation. In an
-[environment overlay](#public-base-private-environment-overlay), use Kustomize patches for the
-manifest fields. Add the following patch to your overlay's `kustomization.yaml` to set the
+Use Kustomize patches for the manifest fields in an
+[environment overlay](#public-base-private-environment-overlay). Add the following patch to your overlay's `kustomization.yaml` to set the
 admission policy groups. Substitute your own group for `vending.example.org`. The platform
 policies each have one resource rule. If you add rules, update `apiGroups` on those rules too.
 

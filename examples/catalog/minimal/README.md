@@ -17,7 +17,7 @@ Use this example for the smallest production-oriented vending request. It create
 
 - Replace `platform.example.org` with your API group.
 - Replace every `replacewithunique01` occurrence with one globally unique stack slug. Keep `metadata.name` and `spec.slug` identical.
-- Replace `prod-us-central-0`, `usage`, `profile`, and the display name with approved environment values. In the reference, `usage` must be `development` or `production`, is immutable, and forms part of `{outputSecretPrefix}/{region}/{usage}/{slug}`.
+- Replace `prod-us-central-0`, `usage`, `profile`, and the display name with approved environment values. In the reference, `usage` must be `development` or `production`, is immutable, and forms part of `{outputSecretPrefix}/{organization}/{usage}/{slug}`.
 - Review whether telemetry credentials and baseline dashboards should be enabled.
 
 ## Reconciliation

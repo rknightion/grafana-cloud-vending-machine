@@ -19,7 +19,7 @@ Use this example when stack provisioning must include a practical Grafana access
 ## Values to replace
 
 - Replace the API group and every `replacewithunique04` occurrence, keeping `metadata.name` and `spec.slug` identical.
-- Replace the region, usage, profile, display name, SSO profile, Team details, members, external groups, role names/UIDs/actions/scopes, fixed-role UIDs, and ACL grants or targets. In the reference, `usage` must be the immutable platform vocabulary `development` or `production` and forms part of `{outputSecretPrefix}/{region}/{usage}/{slug}`.
+- Replace the region, usage, profile, display name, SSO profile, Team details, members, external groups, role names/UIDs/actions/scopes, fixed-role UIDs, and ACL grants or targets. In the reference, `usage` must be the immutable platform vocabulary `development` or `production` and forms part of `{outputSecretPrefix}/{organization}/{usage}/{slug}`.
 - Ensure each Folder or Dashboard is owned by exactly one `GrafanaContentAccessPolicy`.
 
 ## Reconciliation

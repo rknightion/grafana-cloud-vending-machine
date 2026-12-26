@@ -53,10 +53,11 @@ func renderStackLadder(xr map[string]any, observed map[resource.Name]resource.Ob
 		return nil, errors.Errorf("ladder has %d rungs, exceeding platform maximum of %d stacks", len(rungs), maxStacks)
 	}
 
+	apiVersion, _ := xr["apiVersion"].(string)
 	desired := map[resource.Name]*resource.DesiredComposed{}
 	for _, rung := range rungs {
 		stackDesired, err := renderStack(map[string]any{
-			"apiVersion": "platform.example.org/v1beta1",
+			"apiVersion": apiVersion,
 			"kind":       "GrafanaCloudStackRequest",
 			"metadata":   map[string]any{"name": rung.slug, "namespace": namespace},
 			"spec": map[string]any{
@@ -74,7 +75,7 @@ func renderStackLadder(xr map[string]any, observed map[resource.Name]resource.Ob
 		mergeLadderResources(desired, rung.name, stackDesired)
 
 		repositoryDesired, err := renderProvisioningRepository(map[string]any{
-			"apiVersion": "platform.example.org/v1beta1",
+			"apiVersion": apiVersion,
 			"kind":       "GrafanaProvisioningRepository",
 			"metadata":   map[string]any{"name": name + "-" + rung.name + "-repository", "namespace": namespace},
 			"spec": map[string]any{

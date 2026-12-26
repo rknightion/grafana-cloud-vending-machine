@@ -21,7 +21,7 @@ Use this example to evaluate the complete public vending API. It intentionally e
 ## Values to replace
 
 - Replace the API group and every `replacewithunique02` occurrence, keeping the request name and slug identical.
-- Replace the region, usage, profile, display name, change reference, and configuration-item reference. In the reference, `usage` must be the immutable platform vocabulary `development` or `production` and forms part of `{outputSecretPrefix}/{region}/{usage}/{slug}`.
+- Replace the region, usage, profile, display name, change reference, and configuration-item reference. In the reference, `usage` must be the immutable platform vocabulary `development` or `production` and forms part of `{outputSecretPrefix}/{organization}/{usage}/{slug}`.
 - Replace SSO and incident profile names, plugin/version, report addresses, Team names, email addresses, members, external groups, custom-role UIDs/actions/scopes, fixed-role UIDs, and ACL subjects or targets.
 - Remove any optional feature whose prerequisite or entitlement is unavailable.
 

@@ -186,7 +186,7 @@ func onCallRenderConfiguration(j *onCallJournal, c onCallConfiguration) (map[res
 	return desired, nil
 }
 func onCallOwned(j *onCallJournal, key resource.Name, obj map[string]any, want *resource.DesiredComposed) bool {
-	if want == nil || want.Resource == nil {
+	if want == nil || want.Resource == nil || j.ownerAPIVersion == "" {
 		return false
 	}
 	m, _ := obj["metadata"].(map[string]any)
@@ -210,7 +210,7 @@ func onCallOwned(j *onCallJournal, key resource.Name, obj map[string]any, want *
 		r, _ := raw.(map[string]any)
 		if r["controller"] == true {
 			controllers++
-			if r["uid"] != j.OwnerUID || r["name"] != j.Name || r["kind"] != "GrafanaOnCall" || r["apiVersion"] != "platform.example.org/v1beta1" {
+			if r["uid"] != j.OwnerUID || r["name"] != j.Name || r["kind"] != "GrafanaOnCall" || r["apiVersion"] != j.ownerAPIVersion {
 				return false
 			}
 		}
@@ -547,7 +547,8 @@ func renderOnCallIdentity(xr map[string]any, observed map[resource.Name]resource
 		}
 		meta, _ := xr["metadata"].(map[string]any)
 		j = &onCallJournal{Version: "v1", OwnerUID: stringValue(meta, "uid", ""), Name: stringValue(meta, "name", ""), Namespace: stringValue(meta, "namespace", ""), Stack: accessStackReference(xr), Inventory: map[string]onCallInventory{}}
-		if j.OwnerUID == "" {
+		j.ownerAPIVersion, _ = xr["apiVersion"].(string)
+		if j.OwnerUID == "" || j.ownerAPIVersion == "" {
 			return nil, fmt.Errorf("OnCall migration requires composite ownership identity")
 		}
 		// Bootstrap from a fully applied predecessor, never infer an installation
