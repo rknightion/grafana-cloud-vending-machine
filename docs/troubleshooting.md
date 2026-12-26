@@ -182,8 +182,12 @@ The unit tests pin the desired-resource contracts, deterministic external identi
 
 A provider child rejected permanently with a 4xx does not become valid on a later reconcile.
 Crossplane keeps reconciling the child, so the refusal repeats indefinitely and creates continuous
-load on the vendor tenant. Inspect the child's `Synced` and `Ready` conditions and its events. A
-composite can still look healthy while one child is being retried.
+load on the vendor tenant. If an observed Grafana managed child still in the desired set has
+`Synced=False` for at least 10 minutes, the claim reports `ManagedChildSyncHealthy=False`.
+The message lists affected Kubernetes kinds and names, not provider errors. Argo CD can show
+this message without changing its health classification. Inspect the named child's `Synced`
+and `Ready` conditions and its events for the cause. The claim can still be Ready while a child
+is being retried.
 
 Do not wait for retries to repair a known invalid shape. Correct the claim and reapply it. For
 `GrafanaProvisioningRepository`, remove `spec.repository.secure.token`, `webhookSecret`, and

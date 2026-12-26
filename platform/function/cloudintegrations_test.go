@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	fnv1 "github.com/crossplane/function-sdk-go/proto/v1"
 	"github.com/crossplane/function-sdk-go/resource"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
@@ -118,6 +119,52 @@ func TestCloudIntegrationsWaitForObservedAccountID(t *testing.T) {
 	}
 	for _, name := range []resource.Name{"cloud-integrations-provider-config", "aws-account-example-account", "azure-credential-example-azure", "cloud-integration-linux-node", "metricsEndpoint-endpoint-metrics"} {
 		cloudIntegrationDesired(t, desired, name)
+	}
+}
+
+func TestCloudIntegrationsPublishEffectiveBudget(t *testing.T) {
+	input := cloudIntegrationConfig()
+	delete(input, "referencedStack")
+	platform := input["spec"].(map[string]any)
+	platform["organizations"] = []any{map[string]any{
+		"name": "example-primary", "providerConfigName": "grafana-cloud-org-example",
+		"allowedRegions": []any{"prod-us-central-0"}, "allowedUsages": []any{"development"},
+	}}
+	profile := platform["cloudIntegrationProfiles"].([]any)[0].(map[string]any)
+	profile["maxScrapeJobs"], profile["minScrapeIntervalSeconds"] = 8, 75
+	stack := requiredStackResource("teamdemo01", "grafana-vending", "True")
+	stackObject := stack.GetItems()[0].GetResource().AsMap()
+	stackObject["spec"] = map[string]any{"usage": "development", "organization": "example-primary", "region": "prod-us-central-0"}
+	stackObject["status"].(map[string]any)["stack"] = map[string]any{"id": "synthetic-stack-id"}
+	stack.Items[0].Resource = resource.MustStructJSON(mustJSON(stackObject))
+	req := &fnv1.RunFunctionRequest{
+		Input:    resource.MustStructJSON(mustJSON(input)),
+		Observed: &fnv1.State{Composite: observedResource(mustJSON(cloudIntegrationClaim()))},
+		RequiredResources: map[string]*fnv1.Resources{
+			"referenced-stack": stack,
+			"surface-organization-provider": {Items: []*fnv1.Resource{observedResource(`{
+				"apiVersion":"grafana.m.crossplane.io/v1beta1","kind":"ProviderConfig",
+				"metadata":{"name":"grafana-cloud-org-example","namespace":"grafana-vending"},
+				"spec":{"credentials":{"source":"Secret","secretRef":{"name":"example-credentials","namespace":"grafana-vending","key":"credentials"}}}
+			}`)}},
+			"surface-managed-stack": {Items: []*fnv1.Resource{observedResource(`{
+				"apiVersion":"cloud.grafana.m.crossplane.io/v1alpha1","kind":"Stack",
+				"metadata":{"name":"teamdemo01","namespace":"grafana-vending","annotations":{"crossplane.io/external-name":"teamdemo01"}},
+				"status":{"conditions":[{"type":"Ready","status":"True"}],"atProvider":{"id":"synthetic-stack-id","cloudProviderUrl":"https://cloud-provider.example.invalid"}}
+			}`)}},
+		},
+	}
+	rsp, err := (&Function{}).RunFunction(context.Background(), req)
+	if fatal := fatalResult(rsp); err != nil || fatal != "" {
+		t.Fatalf("RunFunction error = %v, fatal result = %q", err, fatal)
+	}
+	if got := rsp.GetDesired().GetResources()["cloudwatch-cloudwatch-compute"]; got != nil {
+		t.Fatal("CloudWatch job rendered without an observed account ID")
+	}
+	got := rsp.GetDesired().GetComposite().GetResource().GetFields()["status"].GetStructValue().GetFields()["budget"].GetStructValue().AsMap()
+	want := map[string]any{"requestedJobs": 3, "maxJobs": 8, "minScrapeIntervalSeconds": 75}
+	if !equalCloudIntegrationJSON(got, want) {
+		t.Fatalf("Cloud Integrations budget = %v, want %v", got, want)
 	}
 }
 

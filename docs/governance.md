@@ -108,9 +108,12 @@ An actual deletion has three reviewed Git stages. It is not a one-command path. 
 4. After reconciliation, confirm `status.deletionArmed=true`. Wait for
    `status.deletionReady=true`; this means observed provider state reports the Stack's
    `deleteProtection=false`, the rotating tokens are deletion-managed, and ESO has installed its deletion finalizer and successfully synced
-   each enabled external credential document at the current generation. Do not proceed on desired
-   specs or a stale Ready condition alone. New access claims fail closed as soon as deletion is
-   armed; already-observed access children remain managed until Stage 2 removes their claims.
+   each enabled external credential document at the current generation. If readiness stalls,
+   inspect `status.deletionBlockingChecks` on the stack request. It lists the checks still failing,
+   so you can distinguish missing protection readback from a token or PushSecret that is not yet
+   prepared. This list is diagnostic only. Do not proceed on desired specs or a stale Ready
+   condition alone. New access claims fail closed as soon as deletion is armed; already-observed
+   access children remain managed until Stage 2 removes their claims.
 
 ### Review 2: remove access claims
 

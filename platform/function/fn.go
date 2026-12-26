@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -18,6 +19,7 @@ import (
 	"github.com/crossplane/function-sdk-go/resource/composite"
 	"github.com/crossplane/function-sdk-go/response"
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/util/validation"
 )
 
 // Function renders the managed resources for the Grafana vending APIs.
@@ -108,7 +110,8 @@ func (f *Function) RunFunction(_ context.Context, req *fnv1.RunFunctionRequest) 
 	if clock == nil {
 		clock = time.Now
 	}
-	config[reconcileTimeConfigKey] = clock().UTC()
+	now := clock().UTC()
+	config[reconcileTimeConfigKey] = now
 
 	content := xr.Resource.UnstructuredContent()
 	kind, _ := content["kind"].(string)
@@ -131,6 +134,11 @@ func (f *Function) RunFunction(_ context.Context, req *fnv1.RunFunctionRequest) 
 			return rsp, nil
 		}
 		if !productContextReady {
+			if slices.ContainsFunc(rsp.GetConditions(), func(c *fnv1.Condition) bool {
+				return c.GetType() == referencedStackCondition && c.GetStatus() == fnv1.Status_STATUS_CONDITION_TRUE
+			}) {
+				reportReferencedStack(rsp, "StackContextPending", "Waiting for trusted context from the referenced stack")
+			}
 			if len(observed) > 0 {
 				response.Fatal(rsp, errors.New("waiting for observed stack identity; preserving existing composed resources"))
 			} else if err := setAccessCompositeReadiness(rsp, false); err != nil {
@@ -220,6 +228,8 @@ func (f *Function) RunFunction(_ context.Context, req *fnv1.RunFunctionRequest) 
 		switch kind {
 		case "GrafanaCloudStackRequest":
 			status = desiredStackStatus(content, observed, config)
+		case "GrafanaCloudIntegrations":
+			status, _ = resolvedConfig[cloudIntegrationStatusKey].(*resource.Composite)
 		case "GrafanaProvisioningConnection":
 			status = desiredProvisioningConnectionStatus(content, observed, resolvedConfig)
 		case "GrafanaOnCall":
@@ -300,7 +310,9 @@ func (f *Function) RunFunction(_ context.Context, req *fnv1.RunFunctionRequest) 
 	}
 	if err := response.SetDesiredComposedResources(rsp, desired); err != nil {
 		response.Fatal(rsp, errors.New("cannot serialize desired composed resources"))
+		return rsp, nil
 	}
+	reportManagedChildSync(rsp, desired, observed, now)
 
 	return rsp, nil
 }
@@ -396,7 +408,12 @@ func accessResourcesAdmittedWithRequest(req *fnv1.RunFunctionRequest, rsp *fnv1.
 	if err != nil {
 		return false, errors.Wrap(err, "cannot read required referenced stack")
 	}
-	if !resolved || len(resources) == 0 {
+	if !resolved {
+		reportReferencedStack(rsp, "StackLookupPending", "Waiting for the referenced stack lookup")
+		return false, nil
+	}
+	if len(resources) == 0 {
+		reportReferencedStack(rsp, "StackNotFound", "The referenced stack was not found")
 		return false, nil
 	}
 	if len(resources) != 1 {
@@ -420,7 +437,24 @@ func accessResourcesAdmittedWithRequest(req *fnv1.RunFunctionRequest, rsp *fnv1.
 	if _, scim := stackSpec["scim"]; scim && len(groups) > 0 && (xr["kind"] == "GrafanaTeamAccess" || xr["kind"] == "GrafanaCustomRoleBinding") {
 		return false, errors.New("external-group mapping and SCIM group sync are mutually exclusive")
 	}
-	return requiredStackReady(object), nil
+	reason, message := requiredStackBlocker(object)
+	reportReferencedStack(rsp, reason, message)
+	return reason == "", nil
+}
+
+const referencedStackCondition = "ReferencedStackReady"
+
+func reportReferencedStack(rsp *fnv1.RunFunctionResponse, reason, message string) {
+	// Early product-context checks and the normal access gate can both read the
+	// same stack. Return one condition, including a True result to clear a wait.
+	rsp.Conditions = slices.DeleteFunc(rsp.GetConditions(), func(c *fnv1.Condition) bool {
+		return c.GetType() == referencedStackCondition
+	})
+	if reason == "" {
+		response.ConditionTrue(rsp, referencedStackCondition, "StackReady").WithMessage("The referenced stack is ready").TargetCompositeAndClaim()
+		return
+	}
+	response.ConditionFalse(rsp, referencedStackCondition, reason).WithMessage(message).TargetCompositeAndClaim()
 }
 
 func accessStackReference(xr map[string]any) string {
@@ -484,31 +518,27 @@ func requiredStackIdentityMatches(object map[string]any, name, namespace, apiVer
 }
 
 func requiredStackReady(object map[string]any) bool {
+	reason, _ := requiredStackBlocker(object)
+	return reason == ""
+}
+
+func requiredStackBlocker(object map[string]any) (reason, message string) {
 	metadata, _ := object["metadata"].(map[string]any)
 	if metadata["deletionTimestamp"] != nil {
-		return false
+		return "StackDeleting", "The referenced stack is being deleted"
 	}
-	status, ok := object["status"].(map[string]any)
-	if !ok {
-		return false
-	}
+	status, _ := object["status"].(map[string]any)
 	if status["deletionArmed"] == true {
-		return false
+		return "StackDeletionArmed", "The referenced stack is armed for deletion"
 	}
-	conditions, ok := status["conditions"].([]any)
-	if !ok {
-		return false
-	}
+	conditions, _ := status["conditions"].([]any)
 	for _, item := range conditions {
-		condition, ok := item.(map[string]any)
-		if !ok {
-			continue
-		}
+		condition, _ := item.(map[string]any)
 		if condition["type"] == "Ready" && condition["status"] == "True" {
-			return true
+			return "", ""
 		}
 	}
-	return false
+	return "StackNotReady", "The referenced stack is not Ready"
 }
 
 func setAccessCompositeReadiness(rsp *fnv1.RunFunctionResponse, admitted bool) error {
@@ -544,6 +574,43 @@ func markObservedResourcesReady(desired map[resource.Name]*resource.DesiredCompo
 		}
 		desiredResource.Ready = resource.ReadyTrue
 	}
+}
+
+const managedChildSyncGrace = 10 * time.Minute
+
+func reportManagedChildSync(rsp *fnv1.RunFunctionResponse, desired map[resource.Name]*resource.DesiredComposed, observed map[resource.Name]resource.ObservedComposed, now time.Time) {
+	const condition = "ManagedChildSyncHealthy"
+	cutoff := now.Add(-managedChildSyncGrace)
+	var failing []string
+	for key, d := range desired {
+		child := observed[key].Resource
+		if child == nil || d == nil || d.Resource == nil {
+			continue
+		}
+		gvk := d.Resource.GroupVersionKind()
+		if !strings.HasSuffix(gvk.Group, ".grafana.m.crossplane.io") || child.GroupVersionKind() != gvk {
+			continue
+		}
+		synced := child.GetCondition(xpv2.TypeSynced)
+		if synced.Status != corev1.ConditionFalse || synced.LastTransitionTime.IsZero() || synced.LastTransitionTime.After(cutoff) {
+			continue
+		}
+		// Use Kubernetes child identities, never provider diagnostics or spec.
+		if name := child.GetName(); len(validation.IsDNS1123Subdomain(name)) == 0 {
+			failing = append(failing, gvk.Kind+"/"+name)
+		}
+	}
+	if len(failing) == 0 {
+		response.ConditionTrue(rsp, condition, "NoPersistentSyncFailures").WithMessage("No persistent managed child sync failures observed").TargetCompositeAndClaim()
+		return
+	}
+	slices.Sort(failing)
+	const maxReportedChildren = 10
+	detail := strings.Join(failing[:min(maxReportedChildren, len(failing))], ", ")
+	if extra := len(failing) - maxReportedChildren; extra > 0 {
+		detail += fmt.Sprintf(" (%d more)", extra)
+	}
+	response.ConditionFalse(rsp, condition, "PersistentSyncFailure").WithMessage("Managed children still not synced: " + detail).TargetCompositeAndClaim()
 }
 
 func observedExists(observed map[resource.Name]resource.ObservedComposed, name resource.Name) bool {
@@ -914,8 +981,28 @@ func desiredStackStatus(xr map[string]any, observed map[resource.Name]resource.O
 	administratorTokenPrepared := observedRotatingTokenDeletionPrepared(observed, "stack-token")
 	fleetTokenPrepared := observedRotatingTokenDeletionPrepared(observed, "fleet-management-token")
 	telemetryTokenPrepared := !telemetryAccessEnabled(spec) || observedRotatingTokenDeletionPrepared(observed, "telemetry-token")
+	blockers := []any{}
+	for _, check := range []struct {
+		failed bool
+		reason string
+	}{
+		{!deletionArmed, "DeletionNotArmed"},
+		{!protectionObserved, "StackDeleteProtectionNotObserved"},
+		{protectionObserved && deleteProtection, "StackDeleteProtectionEnabled"},
+		{!administratorTokenPrepared, "AdministratorTokenNotPrepared"},
+		{!fleetTokenPrepared, "FleetManagementTokenNotPrepared"},
+		{!telemetryTokenPrepared, "TelemetryTokenNotPrepared"},
+		{!credentialsPrepared, "AdministratorPushSecretNotPrepared"},
+		{!fleetCredentialsPrepared, "FleetManagementPushSecretNotPrepared"},
+		{!telemetryPrepared, "TelemetryPushSecretNotPrepared"},
+	} {
+		if check.failed {
+			blockers = append(blockers, check.reason)
+		}
+	}
 	status["deletionArmed"] = deletionArmed
-	status["deletionReady"] = deletionArmed && protectionObserved && !deleteProtection && administratorTokenPrepared && fleetTokenPrepared && telemetryTokenPrepared && credentialsPrepared && fleetCredentialsPrepared && telemetryPrepared
+	status["deletionReady"] = len(blockers) == 0
+	status["deletionBlockingChecks"] = blockers
 	stack := map[string]any{}
 	if id := observedString(observed, "stack", "status.atProvider.id"); id != "" {
 		stack["id"] = id

@@ -6,9 +6,11 @@ import (
 
 	"github.com/crossplane/function-sdk-go/errors"
 	"github.com/crossplane/function-sdk-go/resource"
+	"github.com/crossplane/function-sdk-go/resource/composite"
 )
 
 const cloudIntegrationsRendererImplemented = true
+const cloudIntegrationStatusKey = "_cloudIntegrationStatus"
 
 const (
 	cloudProviderAPIVersion     = "cloudprovider.grafana.m.crossplane.io/v1alpha1"
@@ -189,6 +191,15 @@ func renderCloudIntegrations(xr map[string]any, observed map[resource.Name]resou
 			)
 		}
 	}
+	status := composite.New()
+	status.SetUnstructuredContent(map[string]any{"status": map[string]any{
+		"budget": map[string]any{
+			"requestedJobs":            len(jobs),
+			"maxJobs":                  profile.budget.maxJobs,
+			"minScrapeIntervalSeconds": profile.budget.minScrapeIntervalSeconds,
+		},
+	}})
+	config[cloudIntegrationStatusKey] = &resource.Composite{Resource: status}
 	return desired, nil
 }
 

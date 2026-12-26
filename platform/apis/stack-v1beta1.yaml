@@ -353,6 +353,11 @@ spec:
                   type: boolean
                 deletionReady:
                   type: boolean
+                deletionBlockingChecks:
+                  type: array
+                  description: Status-only reason codes for checks blocking deletion readiness. Empty when all checks pass.
+                  items:
+                    type: string
                 outputSecretPath:
                   type: string
                 telemetrySecretPath:

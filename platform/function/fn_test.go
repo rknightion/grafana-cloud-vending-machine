@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 	"text/template"
+	"time"
 
 	"github.com/google/go-cmp/cmp"
 
@@ -309,6 +310,13 @@ func TestAuthorizedDeleteLifecycleWaitsForObservedProtectionToBeDisabled(t *test
 	if got := status["deletionReady"]; got != false {
 		t.Errorf("deletion ready before PushSecrets are prepared = %v, want false", got)
 	}
+	wantBlocked := []any{
+		"AdministratorTokenNotPrepared", "FleetManagementTokenNotPrepared", "TelemetryTokenNotPrepared",
+		"AdministratorPushSecretNotPrepared", "FleetManagementPushSecretNotPrepared", "TelemetryPushSecretNotPrepared",
+	}
+	if diff := cmp.Diff(wantBlocked, status["deletionBlockingChecks"]); diff != "" {
+		t.Errorf("deletion blocking checks differ (-want +got):\n%s", diff)
+	}
 
 	observed["credentials"] = observedResource(`{
 		"apiVersion":"external-secrets.io/v1alpha1",
@@ -343,6 +351,9 @@ func TestAuthorizedDeleteLifecycleWaitsForObservedProtectionToBeDisabled(t *test
 	status = nestedMap(t, ready.GetDesired().GetComposite().GetResource().AsMap(), "status")
 	if got := status["deletionReady"]; got != true {
 		t.Errorf("deletion ready after Stack and PushSecrets are prepared = %v, want true", got)
+	}
+	if diff := cmp.Diff([]any{}, status["deletionBlockingChecks"]); diff != "" {
+		t.Errorf("deletion blocking checks differ (-want +got):\n%s", diff)
 	}
 }
 
@@ -596,6 +607,55 @@ func TestObservedReadyResourcesAreMarkedReady(t *testing.T) {
 	}
 	if got := rsp.GetDesired().GetResources()["stack-service-account"].GetReady(); got != fnv1.Ready_READY_UNSPECIFIED {
 		t.Fatalf("unobserved service account readiness = %s, want READY_UNSPECIFIED", got)
+	}
+}
+
+func TestPersistentManagedChildSyncFailureDoesNotChangeReadiness(t *testing.T) {
+	now := time.Date(2026, time.January, 15, 12, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		name, synced, reason string
+		age                  time.Duration
+		status               fnv1.Status
+	}{
+		{"old failure", "False", "PersistentSyncFailure", 11 * time.Minute, fnv1.Status_STATUS_CONDITION_FALSE},
+		{"fresh failure", "False", "NoPersistentSyncFailures", time.Minute, fnv1.Status_STATUS_CONDITION_TRUE},
+		{"recovered", "True", "NoPersistentSyncFailures", 11 * time.Minute, fnv1.Status_STATUS_CONDITION_TRUE},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			team := observedResource(fmt.Sprintf(`{
+				"apiVersion":"oss.grafana.m.crossplane.io/v1alpha1","kind":"Team",
+				"metadata":{"name":"example-editors-team","namespace":"grafana-vending"},
+				"status":{"conditions":[{"type":"Ready","status":"True"},
+					{"type":"Synced","status":%q,"lastTransitionTime":%q,"reason":"ProviderDetail","message":"do-not-copy"}]}
+			}`, tc.synced, now.Add(-tc.age).Format(time.RFC3339)))
+			req := &fnv1.RunFunctionRequest{
+				Observed: &fnv1.State{
+					Composite: observedResource(accessClaims()["GrafanaTeamAccess"]),
+					Resources: map[string]*fnv1.Resource{"team": team},
+				},
+				RequiredResources: map[string]*fnv1.Resources{
+					"referenced-stack": requiredStackResource("teamdemo01", "grafana-vending", "True"),
+				},
+			}
+			rsp, err := (&Function{now: func() time.Time { return now }}).RunFunction(context.Background(), req)
+			if fatal := fatalResult(rsp); err != nil || fatal != "" {
+				t.Fatalf("RunFunction error = %v, fatal result = %q", err, fatal)
+			}
+			if got := rsp.GetDesired().GetComposite().GetReady(); got != fnv1.Ready_READY_UNSPECIFIED {
+				t.Errorf("composite readiness = %s, want READY_UNSPECIFIED", got)
+			}
+			if got := rsp.GetDesired().GetResources()["team"].GetReady(); got != fnv1.Ready_READY_TRUE {
+				t.Errorf("Team readiness = %s, want READY_TRUE", got)
+			}
+			condition := requireFunctionCondition(t, rsp, "ManagedChildSyncHealthy", tc.reason, tc.status)
+			message := condition.GetMessage()
+			if strings.Contains(message, "do-not-copy") || strings.Contains(message, "ProviderDetail") {
+				t.Errorf("provider diagnostics copied to the claim: %q", message)
+			}
+			if got := strings.Contains(message, "Team/example-editors-team"); got != (tc.status == fnv1.Status_STATUS_CONDITION_FALSE) {
+				t.Errorf("unexpected managed child in condition message: %q", message)
+			}
+		})
 	}
 }
 
@@ -1404,6 +1464,61 @@ func TestAccessClaimsRequestTheirReferencedStack(t *testing.T) {
 	}
 }
 
+func TestReferencedStackWaitConditions(t *testing.T) {
+	for _, claim := range []struct{ kind, document string }{
+		{"GrafanaTeamAccess", accessClaims()["GrafanaTeamAccess"]},
+		{"GrafanaCloudIntegrations", mustJSON(cloudIntegrationClaim())},
+	} {
+		t.Run(claim.kind, func(t *testing.T) {
+			for _, tc := range []struct {
+				name     string
+				required *fnv1.Resources
+				reason   string
+			}{
+				{"lookup pending", nil, "StackLookupPending"},
+				{"missing", &fnv1.Resources{}, "StackNotFound"},
+				{"not ready", requiredStackResource("teamdemo01", "grafana-vending", "False"), "StackNotReady"},
+				{"armed", requiredStackResourceState("teamdemo01", "grafana-vending", "True", true, false), "StackDeletionArmed"},
+				{"terminating", requiredStackResourceState("teamdemo01", "grafana-vending", "True", false, true), "StackDeleting"},
+			} {
+				t.Run(tc.name, func(t *testing.T) {
+					rsp := callFunctionWithRequiredResources(t, claim.document, nil, tc.required, requiredResourceCapabilities())
+					if fatal := fatalResult(rsp); fatal != "" {
+						t.Fatalf("unexpected fatal result: %s", fatal)
+					}
+					if got := rsp.GetDesired().GetComposite().GetReady(); got != fnv1.Ready_READY_FALSE {
+						t.Errorf("composite readiness = %s, want READY_FALSE", got)
+					}
+					requireFunctionCondition(t, rsp, "ReferencedStackReady", tc.reason, fnv1.Status_STATUS_CONDITION_FALSE)
+				})
+			}
+		})
+	}
+	rsp := runAccess(t, accessClaims()["GrafanaTeamAccess"], nil)
+	requireFunctionCondition(t, rsp, "ReferencedStackReady", "StackReady", fnv1.Status_STATUS_CONDITION_TRUE)
+}
+
+func requireFunctionCondition(t *testing.T, rsp *fnv1.RunFunctionResponse, conditionType, reason string, status fnv1.Status) *fnv1.Condition {
+	t.Helper()
+	var found *fnv1.Condition
+	for _, condition := range rsp.GetConditions() {
+		if condition.GetType() != conditionType {
+			continue
+		}
+		if found != nil {
+			t.Fatalf("duplicate %s condition", conditionType)
+		}
+		found = condition
+	}
+	if found == nil {
+		t.Fatalf("missing %s condition", conditionType)
+	}
+	if found.GetReason() != reason || found.GetStatus() != status || found.GetTarget() != fnv1.Target_TARGET_COMPOSITE_AND_CLAIM || found.GetMessage() == "" {
+		t.Fatalf("unexpected %s condition: %v", conditionType, found)
+	}
+	return found
+}
+
 func TestReferencedStackSelectorPreservesTheAccessAPIVersion(t *testing.T) {
 	claim := strings.Replace(accessClaims()["GrafanaTeamAccess"], "platform.example.org/v1beta1", "custom.example.io/v1alpha1", 1)
 	rsp := callFunctionWithRequiredResources(t, claim, nil, nil, nil)
@@ -1536,8 +1651,13 @@ func TestStackStatusPublishesSafeObservedFields(t *testing.T) {
 	rsp := runStack(t, minimalStack(), observed)
 	status := nestedMap(t, rsp.GetDesired().GetComposite().GetResource().AsMap(), "status")
 	want := map[string]any{
-		"deletionArmed":       false,
-		"deletionReady":       false,
+		"deletionArmed": false,
+		"deletionReady": false,
+		"deletionBlockingChecks": []any{
+			"DeletionNotArmed", "StackDeleteProtectionNotObserved",
+			"AdministratorTokenNotPrepared", "FleetManagementTokenNotPrepared", "TelemetryTokenNotPrepared",
+			"AdministratorPushSecretNotPrepared", "FleetManagementPushSecretNotPrepared", "TelemetryPushSecretNotPrepared",
+		},
 		"outputSecretPath":    "/platform/grafana-cloud/stacks/example-primary/production/teamdemo01",
 		"telemetrySecretPath": "/platform/grafana-cloud/stacks/example-primary/production/teamdemo01/telemetry-publisher",
 		"stack":               map[string]any{"id": "12345", "url": "https://teamdemo01.grafana.net"},
