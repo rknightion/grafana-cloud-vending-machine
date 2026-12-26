@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 	"text/template"
+	"time"
 
 	"github.com/google/go-cmp/cmp"
 
@@ -606,6 +607,55 @@ func TestObservedReadyResourcesAreMarkedReady(t *testing.T) {
 	}
 	if got := rsp.GetDesired().GetResources()["stack-service-account"].GetReady(); got != fnv1.Ready_READY_UNSPECIFIED {
 		t.Fatalf("unobserved service account readiness = %s, want READY_UNSPECIFIED", got)
+	}
+}
+
+func TestPersistentManagedChildSyncFailureDoesNotChangeReadiness(t *testing.T) {
+	now := time.Date(2026, time.January, 15, 12, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		name, synced, reason string
+		age                  time.Duration
+		status               fnv1.Status
+	}{
+		{"old failure", "False", "PersistentSyncFailure", 11 * time.Minute, fnv1.Status_STATUS_CONDITION_FALSE},
+		{"fresh failure", "False", "NoPersistentSyncFailures", time.Minute, fnv1.Status_STATUS_CONDITION_TRUE},
+		{"recovered", "True", "NoPersistentSyncFailures", 11 * time.Minute, fnv1.Status_STATUS_CONDITION_TRUE},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			team := observedResource(fmt.Sprintf(`{
+				"apiVersion":"oss.grafana.m.crossplane.io/v1alpha1","kind":"Team",
+				"metadata":{"name":"example-editors-team","namespace":"grafana-vending"},
+				"status":{"conditions":[{"type":"Ready","status":"True"},
+					{"type":"Synced","status":%q,"lastTransitionTime":%q,"reason":"ProviderDetail","message":"do-not-copy"}]}
+			}`, tc.synced, now.Add(-tc.age).Format(time.RFC3339)))
+			req := &fnv1.RunFunctionRequest{
+				Observed: &fnv1.State{
+					Composite: observedResource(accessClaims()["GrafanaTeamAccess"]),
+					Resources: map[string]*fnv1.Resource{"team": team},
+				},
+				RequiredResources: map[string]*fnv1.Resources{
+					"referenced-stack": requiredStackResource("teamdemo01", "grafana-vending", "True"),
+				},
+			}
+			rsp, err := (&Function{now: func() time.Time { return now }}).RunFunction(context.Background(), req)
+			if fatal := fatalResult(rsp); err != nil || fatal != "" {
+				t.Fatalf("RunFunction error = %v, fatal result = %q", err, fatal)
+			}
+			if got := rsp.GetDesired().GetComposite().GetReady(); got != fnv1.Ready_READY_UNSPECIFIED {
+				t.Errorf("composite readiness = %s, want READY_UNSPECIFIED", got)
+			}
+			if got := rsp.GetDesired().GetResources()["team"].GetReady(); got != fnv1.Ready_READY_TRUE {
+				t.Errorf("Team readiness = %s, want READY_TRUE", got)
+			}
+			condition := requireFunctionCondition(t, rsp, "ManagedChildSyncHealthy", tc.reason, tc.status)
+			message := condition.GetMessage()
+			if strings.Contains(message, "do-not-copy") || strings.Contains(message, "ProviderDetail") {
+				t.Errorf("provider diagnostics copied to the claim: %q", message)
+			}
+			if got := strings.Contains(message, "Team/example-editors-team"); got != (tc.status == fnv1.Status_STATUS_CONDITION_FALSE) {
+				t.Errorf("unexpected managed child in condition message: %q", message)
+			}
+		})
 	}
 }
 
