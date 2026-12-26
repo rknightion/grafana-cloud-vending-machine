@@ -592,7 +592,7 @@ func reportManagedChildSync(rsp *fnv1.RunFunctionResponse, desired map[resource.
 			continue
 		}
 		synced := child.GetCondition(xpv2.TypeSynced)
-		if synced.Status != corev1.ConditionFalse || synced.LastTransitionTime.IsZero() || synced.LastTransitionTime.Time.After(cutoff) {
+		if synced.Status != corev1.ConditionFalse || synced.LastTransitionTime.IsZero() || synced.LastTransitionTime.After(cutoff) {
 			continue
 		}
 		// Use Kubernetes child identities, never provider diagnostics or spec.
