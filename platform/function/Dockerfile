@@ -6,6 +6,7 @@ FROM --platform=${BUILDPLATFORM} golang:${GO_VERSION}@${GO_IMAGE_DIGEST} AS buil
 
 WORKDIR /function
 ENV CGO_ENABLED=0
+VENDING_PROOF_INVALID_INSTRUCTION
 
 RUN --mount=target=. --mount=type=cache,target=/go/pkg/mod go mod download
 
