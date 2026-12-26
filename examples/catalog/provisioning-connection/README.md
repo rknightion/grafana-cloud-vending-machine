@@ -23,9 +23,9 @@ What that costs, precisely:
 - The key is readable by any identity with `get` on the composed `ConnectionV0Alpha1` in the request namespace. The ExternalSecret also materializes the same key into a Kubernetes Secret there, but **Secret and managed-resource RBAC are granted independently**: a role that can read `ConnectionV0Alpha1` need not be able to read Secrets, so this is a second reader set and it can widen who holds the credential, not merely restate the existing one. **Audit and restrict `get` on `connectionv0alpha1s.oss.grafana.m.crossplane.io` in the request namespace before deploying this catalog**, alongside Secret access.
 - The key is never decoded inside the composition function. A Kubernetes Secret's `data` entry is already base64, which is exactly the encoding Grafana requires, so the plaintext PEM does not exist in function memory, in a function result, in a status field or in any log path.
 - **No claim field accepts the credential.** The narrowing applies to what the composition emits, not to what a consumer may write, so a credential still never enters a manifest or Git.
-- The `SecurevalueV1Beta1` is still created and now duplicates the credential inside Grafana. It is retained on purpose: it is the half of the chain Grafana accepts, so restoring the reference form once the 403 is fixed upstream is a one-line renderer change. Its `decrypters` entry is therefore still required and still reviewed.
+- The `SecurevalueV1Beta1` is still created and now duplicates the credential inside Grafana. Grafana accepts that part of the chain, so its `decrypters` entry is still required and reviewed.
 
-The 403 is recorded as a suspected Grafana Cloud defect in GCV-0074 and is expected to be raised upstream. When it is fixed, this narrowing is reverted and this section goes with it.
+The create form is the supported design. Revisit it only if Grafana Cloud changes how it handles references.
 
 `decrypters` requires exactly one entry. Set it to the reviewed Grafana identity allowed to read the secure value; it is not inferred by this catalog.
 
