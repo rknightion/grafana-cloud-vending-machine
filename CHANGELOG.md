@@ -1,5 +1,18 @@
 # Changelog
 
+## [5.0.2](https://github.com/rknightion/grafana-cloud-vending-machine/compare/v5.0.1...v5.0.2) (2026-12-27)
+
+
+### Documentation
+
+* clarify the stack provisioning entry point ([#556](https://github.com/rknightion/grafana-cloud-vending-machine/issues/556)) ([b6612f0](https://github.com/rknightion/grafana-cloud-vending-machine/commit/b6612f0d6585a28573f938eb83eaee3378d2da84))
+
+
+### Miscellaneous Chores
+
+* **deps:** update rknightion/.github action to v1.69.7 ([#554](https://github.com/rknightion/grafana-cloud-vending-machine/issues/554)) ([3786608](https://github.com/rknightion/grafana-cloud-vending-machine/commit/37866082dbff378c6c578d758ef8a0c357aa42ef))
+* **deps:** update rknightion/.github action to v1.69.8 ([#555](https://github.com/rknightion/grafana-cloud-vending-machine/issues/555)) ([9bdef56](https://github.com/rknightion/grafana-cloud-vending-machine/commit/9bdef56f4325405dcd8704b52b2f89f35a410eda))
+
 ## [5.0.1](https://github.com/rknightion/grafana-cloud-vending-machine/compare/v5.0.0...v5.0.1) (2026-12-27)
 
 
