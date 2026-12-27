@@ -5,16 +5,16 @@
 [![Validate](https://github.com/rknightion/grafana-cloud-vending-machine/actions/workflows/validate.yml/badge.svg)](https://github.com/rknightion/grafana-cloud-vending-machine/actions/workflows/validate.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-This repository is a portable reference architecture for vending Grafana Cloud stacks through a
-small, declarative Kubernetes API. Argo CD owns the objects in Git, Crossplane renders and
-reconciles Grafana Cloud resources, and External Secrets Operator (ESO) moves credentials between
-Kubernetes and an external secret store. It supports Grafana Cloud only; self-managed Grafana is
-out of scope.
+Provision Grafana Cloud stacks from Git using a Kubernetes API. This reference implementation
+shows platform teams how to offer self-service provisioning across registered Grafana Cloud
+organisations. Argo CD syncs requests from Git, Crossplane reconciles Grafana Cloud resources,
+and External Secrets Operator (ESO) exchanges credentials with an external secret store.
 
-One vending-machine installation can serve several registered Grafana Cloud organizations. Each
-stack selects one immutable organization, region, usage, and platform profile. The baseline gives a
-stack rotating administrator and telemetry credentials, deletion protection, starter content, SSO,
-reports, plugins, incident relay resources, teams, roles, and content access. The top-level
+Start with the [installation guide](docs/installation.md) to check what your cluster needs, or
+read [Getting started](docs/getting-started.md) to see how a request becomes a stack.
+
+The baseline gives a stack rotating administrator and telemetry credentials, deletion protection,
+starter content, SSO, reports, plugins, incident relay resources, teams, roles and content access. The top-level
 `enabled/` directory starts empty, so copying or installing this repository cannot create a stack
 until a user copies an inert catalog example, edits it, reviews the render, and commits the request.
 
