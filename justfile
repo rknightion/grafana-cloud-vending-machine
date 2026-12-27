@@ -60,7 +60,7 @@ cloud-bootstrap:
 
     just setup </dev/null
     go -C platform/function build -mod=readonly -o /dev/null ./...
-    go -C platform/function test -mod=readonly -race -cover -c -o /dev/null ./...
+    CGO_ENABLED=1 go -C platform/function test -mod=readonly -race -cover -c -o /dev/null ./...
 
 # format Go source and the justfile in place
 [group('check')]
@@ -89,7 +89,7 @@ lint:
 [group('check')]
 [no-exit-message]
 test filter="":
-    cd platform/function && go test -race -cover {{ if filter != "" { "-run " + quote(filter) } else { "" } }} ./...
+    cd platform/function && CGO_ENABLED=1 go test -race -cover {{ if filter != "" { "-run " + quote(filter) } else { "" } }} ./...
 
 # scan the working tree and reachable Git history for source-environment identifiers
 [group('check')]
