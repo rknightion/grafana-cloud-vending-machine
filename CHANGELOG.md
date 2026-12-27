@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.0.1](https://github.com/rknightion/grafana-cloud-vending-machine/compare/v5.0.0...v5.0.1) (2026-12-27)
+
+
+### Miscellaneous Chores
+
+* **vended:** sync from rknightion/.github main ([#550](https://github.com/rknightion/grafana-cloud-vending-machine/issues/550)) ([06ac558](https://github.com/rknightion/grafana-cloud-vending-machine/commit/06ac5585af48f5ba834288a28a4ec205cdaedfa0))
+
 ## [5.0.0](https://github.com/rknightion/grafana-cloud-vending-machine/compare/v4.0.0...v5.0.0) (2026-12-26)
 
 
