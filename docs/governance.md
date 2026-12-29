@@ -19,7 +19,7 @@ Platform policy lives in Composition input. Request authors select approved name
 
 A platform `goldenSLOProfiles` entry keyed by usage supplies a ratio objective, queries and destination datasource UID. The stack observes that datasource before rendering its SLO. The SLO is created in handoff mode, with initial parameters under `initProvider`, so service teams can own later changes. Grafana generates recording rules and fastburn, slowburn and budget-remaining alerts from the SLO. The function does not invent workload metrics or include the preview alert-enrichment assistant block.
 
-The [golden SLO catalog](reference/catalog.md) supplies inert ratio metric names. Adopters must replace the entire profile with reviewed workload queries and an existing datasource. A locally rendered resource does not prove those queries return useful traffic.
+The [golden SLO catalog](reference/catalog.md) renders the stack request only. Its [reference profile](https://github.com/rknightion/grafana-cloud-vending-machine/blob/main/examples/catalog/golden-slo/platform-input/golden-slo-profile.yaml) is a `GrafanaVendingConfig` function input, not a cluster resource. Copy its `goldenSLOProfiles` entry into the stack Composition's function input and replace the placeholder metric names and datasource UID with reviewed workload queries and an existing datasource. Without a profile for the stack's usage, no SLO is rendered. A locally rendered resource does not prove those queries return useful traffic.
 
 ## k6 projects
 
@@ -69,7 +69,7 @@ Expiry controls when Review 1 can arm deletion. The request must already declare
 
 Review 2 still removes dependent access claims and waits for their finalizers. Review 3 still removes the stack request in a separate reviewed Git change. Expiry does not delete the request, remove access claims, or bypass either review. Warnings use the already-vended production incident contact point; an approved expiry policy must name its warning lead time and folder, and the stack must have that delivery path configured.
 
-Temporary product bootstrap or verification interruptions abort reconciliation before withdrawing existing children. The composite remains unready until the missing prerequisite returns; explicitly removed team-authored checks can still be removed.
+For existing k6 and Synthetic Monitoring resources, pending stack and bootstrap Secret lookups can complete before reconciliation stops on a missing prerequisite. A bootstrap or verification interruption preserves existing children. The composite remains unready until the prerequisite returns; explicitly removed team-authored checks can still be removed.
 
 Synthetic Monitoring owns deletion of its checks and disabled verifier. Removing a check from the whole list removes its external Check; rotating the derived credential retires the old verifier. This explicit ownership prevents orphaned active checks from continuing to consume the budget. Stack deletion still follows the separate reviewed lifecycle.
 

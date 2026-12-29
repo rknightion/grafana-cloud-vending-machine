@@ -43,7 +43,7 @@ README describing its ownership boundary.
 | [ml](https://github.com/rknightion/grafana-cloud-vending-machine/tree/main/examples/catalog/ml/) | Capped forecasting jobs, outlier detectors and holidays | Datasource UIDs, queries and allowed running-resource count |
 | [k6-project](https://github.com/rknightion/grafana-cloud-vending-machine/tree/main/examples/catalog/k6-project/) | Bounded k6 project | Approved limits and load zones; review the directory's exact test/schedule contract |
 | [synthetic-monitoring](https://github.com/rknightion/grafana-cloud-vending-machine/tree/main/examples/catalog/synthetic-monitoring/) | Budgeted checks and optional provider-native alert criteria | Targets, probes and alert criteria; private probes remain excluded |
-| [golden-slo](https://github.com/rknightion/grafana-cloud-vending-machine/tree/main/examples/catalog/golden-slo/) | Platform-owned SLO profile with bounded objectives | Approved service selectors, queries and objective profile |
+| [golden-slo](https://github.com/rknightion/grafana-cloud-vending-machine/tree/main/examples/catalog/golden-slo/) | Stack request with a separate platform-owned SLO profile | Approved queries, datasource and objective profile |
 | [promotion-ladder](https://github.com/rknightion/grafana-cloud-vending-machine/tree/main/examples/catalog/promotion-ladder/) | Ordered stack promotion through Git-provisioned rungs | Repository connection, rung identities and reviewed promotion direction |
 
 Each directory's own `README.md` explains what its manifests own, the expected reconciliation
@@ -93,7 +93,7 @@ See the [Governance → decommission runbook](../governance.md#decommission-runb
 
 ## Governance catalog bases
 
-- `golden-slo`: platform ratio objective and a stack using its usage profile.
+- `golden-slo`: stack request and separate platform ratio objective. See [Golden SLO](../governance.md#golden-slo) for configuring the profile.
 - `k6-project`: project with platform-capped limits and allowed load zones.
 - `synthetic-monitoring`: explicit consuming-team checks and independent installation verification.
 - `promotion-ladder`: immutable rung identities with explicit branch-promotion direction.

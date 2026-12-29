@@ -49,6 +49,11 @@ product Composition that should serve it. Check the allowed regions and usages f
 If a product writes or reads credentials through an external secret store, configure its own
 `secretStoreRef` where the renderer uses one.
 
+The supplied k6 Composition includes an organisation registry and `secretStoreRef`. Its registry
+must allow the referenced stack's organisation, region and usage; the k6 Installation uses the
+matching organisation ProviderConfig. The supplied Cloud Integrations and Frontend Observability
+registries also include the example secondary organisation.
+
 The `GrafanaVendingConfig` inputs in
 [`platform/apis/`](https://github.com/rknightion/grafana-cloud-vending-machine/tree/main/platform/apis)
 set the platform-owned policy:
