@@ -38,6 +38,32 @@ func TestFleetPipelinesSelectOnlyPlatformOwnedProfiles(t *testing.T) {
 	}
 }
 
+func TestFleetShippedProfilesRenderUnbracedMatchers(t *testing.T) {
+	config := shippedCompositionInput(t, "../apis/fleet-v1beta1.yaml")
+	const want = `environment=~".+"`
+	for _, profile := range []string{"standard", "regulated"} {
+		t.Run(profile, func(t *testing.T) {
+			xr := map[string]any{
+				"metadata": map[string]any{"name": "example-fleet", "namespace": "grafana-vending"},
+				"spec":     map[string]any{"stackRef": map[string]any{"name": "teamdemo01"}, "profile": profile},
+			}
+			desired, err := renderFleetPipelines(xr, nil, config)
+			if err != nil {
+				t.Fatalf("render fleet pipelines: %v", err)
+			}
+			pipeline, ok := desired["attribution-pipeline"]
+			if !ok {
+				t.Fatal("attribution pipeline was not rendered")
+			}
+			parameters := nestedMap(t, pipeline.Resource.UnstructuredContent(), "spec", "forProvider")
+			matchers, _ := parameters["matchers"].([]any)
+			if len(matchers) != 1 || matchers[0] != want {
+				t.Fatalf("rendered matchers = %v, want [%s]", parameters["matchers"], want)
+			}
+		})
+	}
+}
+
 func TestFleetCredentialWaitsForObservedIDsAndNeverEmbedsToken(t *testing.T) {
 	desired := map[resource.Name]*resource.DesiredComposed{}
 	if err := addFleetAccess(desired, nil, "grafana-vending", "teamdemo01", "prod-us-central-0", "/platform/grafana-cloud/stacks/example-primary/production/teamdemo01", "standard", fleetTestSettings(), "organization-provider", false); err != nil {
@@ -76,7 +102,7 @@ func TestFleetCredentialWaitsForObservedIDsAndNeverEmbedsToken(t *testing.T) {
 
 func fleetConfig() map[string]any {
 	return map[string]any{"spec": map[string]any{"fleetPipelineProfiles": []any{map[string]any{
-		"name": "standard", "matchers": []any{`{environment=~".+"}`},
+		"name": "standard", "matchers": []any{`environment=~".+"`},
 		"labels": map[string]any{"team": "platform-team", "cost-centre": "platform-cost-centre", "environment": "platform-environment"},
 	}}}}
 }
