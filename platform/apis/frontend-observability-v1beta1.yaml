@@ -84,6 +84,10 @@ spec:
               providerConfigName: grafana-cloud-org-example-primary
               allowedRegions: [prod-us-central-0, prod-eu-west-0]
               allowedUsages: [development, production]
+            - name: example-secondary
+              providerConfigName: grafana-cloud-org-example-secondary
+              allowedRegions: [prod-eu-west-0]
+              allowedUsages: [development, production]
           frontendObservabilityProfiles:
             - name: standard
               apps:

@@ -190,6 +190,10 @@ spec:
               providerConfigName: grafana-cloud-org-example-primary
               allowedRegions: [prod-us-central-0, prod-eu-west-0]
               allowedUsages: [development, production]
+            - name: example-secondary
+              providerConfigName: grafana-cloud-org-example-secondary
+              allowedRegions: [prod-eu-west-0]
+              allowedUsages: [development, production]
           # Reviewed Secrets that requests may reference, each bound to a namespace
           # and to the exact endpoint hosts that may receive it.
           approvedCredentials: []
