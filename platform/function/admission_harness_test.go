@@ -313,7 +313,7 @@ func TestAdmissionEnvInstallsAllXRDsAndAdmitsCatalogExamples(t *testing.T) {
 	if got, want := len(examples), 25; got < want {
 		t.Fatalf("catalog examples admitted = %d, want %d", got, want)
 	}
-	if got, want := len(exclusions), 1; got != want {
+	if got, want := len(exclusions), 0; got != want {
 		t.Fatalf("catalog exclusions = %d, want %d", got, want)
 	}
 	t.Logf("catalog examples admitted=%d excluded=%d", len(examples), len(exclusions))
@@ -355,6 +355,41 @@ func TestAdmissionEnvInstallsAllXRDsAndAdmitsCatalogExamples(t *testing.T) {
 	}
 	if got, want := len(representedKinds), implementedKinds; got != want {
 		t.Fatalf("catalog represented kind count = %d, want %d", got, want)
+	}
+}
+
+func TestGoldenSLOCatalogExcludesCompositionInput(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "kubectl", "kustomize", "../../examples/catalog/golden-slo")
+	cmd.Env = append(os.Environ(), "KUBECONFIG=/dev/null")
+	rendered, err := cmd.Output()
+	if err != nil {
+		var exit *exec.ExitError
+		if errors.As(err, &exit) {
+			t.Fatalf("render golden-slo: %v: %s", err, exit.Stderr)
+		}
+		t.Fatalf("render golden-slo: %v", err)
+	}
+
+	hasStackRequest := false
+	decoder := yaml.NewYAMLOrJSONDecoder(bytes.NewReader(rendered), 4096)
+	for {
+		var obj unstructured.Unstructured
+		if err := decoder.Decode(&obj.Object); errors.Is(err, io.EOF) {
+			break
+		} else if err != nil {
+			t.Fatalf("decode rendered golden-slo: %v", err)
+		}
+		switch obj.GetKind() {
+		case "GrafanaVendingConfig":
+			t.Fatal("golden-slo renders GrafanaVendingConfig, which has no CRD")
+		case "GrafanaCloudStackRequest":
+			hasStackRequest = true
+		}
+	}
+	if !hasStackRequest {
+		t.Fatal("golden-slo did not render a GrafanaCloudStackRequest")
 	}
 }
 
