@@ -36,7 +36,7 @@ spec:
             - verify
             - --certificate-oidc-issuer=https://token.actions.githubusercontent.com
             - --certificate-identity=https://github.com/rknightion/grafana-cloud-vending-machine/.github/workflows/publish-function.yml@refs/heads/main
-            - ghcr.io/rknightion/grafana-cloud-vending-machine/function-grafana-vending@sha256:6c03be0723b2aa9c379f7a280952d59d2ba20dbb1cffd6d84c79c75c99f8fc32
+            - ghcr.io/rknightion/grafana-cloud-vending-machine/function-grafana-vending@sha256:e282af080378caf25a538038bd1d93db51cf866c8bea480bf7dc4c6af6e4178d
           env:
             - name: HOME
               value: /tmp
@@ -112,8 +112,8 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-wave: "4"
 spec:
-  # Package source: bd0fe6a63a05f3efe5d48f74b279a37445ecbbdf
-  package: ghcr.io/rknightion/grafana-cloud-vending-machine/function-grafana-vending@sha256:6c03be0723b2aa9c379f7a280952d59d2ba20dbb1cffd6d84c79c75c99f8fc32
+  # Package source: 7c7068c8c62023fd3cc99eb4c5a579c5037baa63
+  package: ghcr.io/rknightion/grafana-cloud-vending-machine/function-grafana-vending@sha256:e282af080378caf25a538038bd1d93db51cf866c8bea480bf7dc4c6af6e4178d
   packagePullPolicy: IfNotPresent
   revisionActivationPolicy: Automatic
   revisionHistoryLimit: 1
