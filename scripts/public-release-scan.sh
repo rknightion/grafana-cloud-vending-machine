@@ -11,66 +11,148 @@ repo_root=$(git rev-parse --show-toplevel)
 cd "$repo_root"
 
 failed=0
-history_revisions=()
+history_log=$(mktemp)
+trap 'rm -f -- "$history_log"' EXIT
 
-while IFS= read -r revision; do
-  history_revisions+=("$revision")
-done < <(git rev-list --all)
+# Every reachable (blob, path) either appears in a root tree, changes against a
+# parent, or is inherited unchanged. Read root and per-parent merge diffs so
+# even paths first introduced by a merge are represented, with renames as adds.
+if ! git log --all --root --diff-merges=separate --format= --raw -z \
+  --no-renames --no-abbrev --diff-filter=AMT >"$history_log"; then
+  echo 'public-release scan: could not enumerate reachable Git history' >&2
+  exit 2
+fi
 
-# Any arguments after the pattern are file names this one check skips in every directory, in the
-# working tree and in history alike.
+# Use Git's own matcher and emit one record per eligible blob and path. Path
+# and line number still reach the exact-record filter below.
+history_grep() {
+  if ! python3 - "$history_log" "$@" <<'PY'; then
+import os
+import subprocess
+import sys
+
+log, exclude_root, exclude_basename, *grep_args = sys.argv[1:]
+excluded_roots = (b"scripts/public-release-scan.sh", os.fsencode(exclude_root))
+exclude_basename = os.fsencode(exclude_basename)
+with open(log, "rb") as source:
+    records = source.read().split(b"\0")
+if records.pop() or len(records) % 2:
+    sys.exit("public-release scan: incomplete history records")
+
+
+def git(*args, stdin=None, no_match=False):
+    result = subprocess.run(
+        ["git", *args], input=stdin, capture_output=True, check=False
+    )
+    allowed = (0, 1) if no_match else (0,)
+    if result.stderr or result.returncode not in allowed:
+        sys.stderr.buffer.write(result.stderr)
+        sys.exit(2)
+    return result.stdout
+
+
+pairs = set()
+for header, path in zip(records[::2], records[1::2]):
+    _, mode, _, blob, _ = header.split()
+    if not mode.startswith(b"100"):
+        continue  # Like git grep on a tree, skip symlinks and gitlinks.
+    if any(
+        root and (path == root or path.startswith(root + b"/"))
+        for root in excluded_roots
+    ):
+        continue
+    if path.rsplit(b"/", 1)[-1] == exclude_basename:
+        continue
+    pairs.add((blob, path))
+if not pairs:
+    sys.exit(0)
+
+# Blob-only grep cannot see path attributes. Resolve the working tree's diff
+# attributes, just as tree grep does, before grouping blobs by search mode.
+files = {path for _, path in pairs}
+attrs = git("check-attr", "-z", "--stdin", "diff", stdin=b"\0".join(files) + b"\0")
+columns = attrs.split(b"\0")[:-1]
+diff_attrs = dict(zip(columns[::3], columns[2::3]))
+modes = {b"set": "-a", b"unset": None, b"unspecified": "-I"}
+for driver in set(diff_attrs.values()) - modes.keys():
+    binary = git(
+        "config", "--type=bool", "--get", b"diff." + driver + b".binary", no_match=True
+    )
+    modes[driver] = {b"true\n": None, b"false\n": "-a", b"": "-I"}[binary]
+
+paths_by_mode = {"-I": {}, "-a": {}}
+for blob, path in pairs:
+    mode = modes[diff_attrs[path]]
+    if mode is not None:
+        paths_by_mode[mode].setdefault(blob, set()).add(path)
+
+for mode, paths in paths_by_mode.items():
+    blobs = sorted(paths)
+    for start in range(0, len(blobs), 256):
+        hits = git(
+            "grep",
+            mode,
+            "-n",
+            "-H",
+            "--no-color",
+            "--no-column",
+            "--no-heading",
+            *grep_args,
+            *blobs[start : start + 256],
+            "--",
+            no_match=True,
+        )
+        for hit in hits.split(b"\n")[:-1]:
+            blob, line = hit.split(b":", 1)
+            for path in sorted(paths[blob]):
+                # Keep paths with a newline from creating counterfeit hit records.
+                if b"\n" in path:
+                    path = repr(path).encode("ascii")
+                sys.stdout.buffer.write(blob + b":" + path + b":" + line + b"\n")
+PY
+    echo 'public-release scan: could not search reachable Git history' >&2
+    return 2
+  fi
+}
+
+report_hits() {
+  local label=$1 scope=$2 hits=$3
+  if [[ -n $hits ]]; then
+    printf '%s\n' "$hits"
+    echo "public-release scan: found $label in $scope" >&2
+    failed=1
+  fi
+}
+
+# An optional basename skips that file in every directory in both scans.
 scan_fixed() {
-  local label=$1
-  local pattern=$2
-  shift 2
-  local -a rg_skip=() git_skip=()
-  local skip
-  for skip in "$@"; do
+  local label=$1 pattern=$2 skip=${3:-} hits
+  local -a rg_skip=()
+  if [[ -n $skip ]]; then
     rg_skip+=(--glob "!$skip")
-    git_skip+=(":(exclude,glob)**/$skip")
-  done
-  if rg --hidden --glob '!.git' --glob '!.git/**' --glob '!scripts/public-release-scan.sh' \
-    ${rg_skip[@]+"${rg_skip[@]}"} -n -i -F -- "$pattern" .; then
-    echo "public-release scan: found $label in the working tree" >&2
-    failed=1
   fi
-  if (( ${#history_revisions[@]} > 0 )) &&
-    git grep -I -n -i -F -- "$pattern" "${history_revisions[@]}" -- . \
-      ':(exclude)scripts/public-release-scan.sh' ${git_skip[@]+"${git_skip[@]}"}; then
-    echo "public-release scan: found $label in reachable Git history" >&2
-    failed=1
-  fi
+  hits=$(run_search rg --hidden --glob '!.git' --glob '!.git/**' --glob '!scripts/public-release-scan.sh' \
+    ${rg_skip[@]+"${rg_skip[@]}"} -n -i -F -- "$pattern" .)
+  report_hits "$label" 'the working tree' "$hits"
+  hits=$(history_grep '' "$skip" -i -F -- "$pattern")
+  report_hits "$label" 'reachable Git history' "$hits"
 }
 
 scan_fixed_case_sensitive() {
-  local label=$1
-  local pattern=$2
-  if rg --hidden --glob '!.git' --glob '!.git/**' --glob '!scripts/public-release-scan.sh' -n -F -- "$pattern" .; then
-    echo "public-release scan: found $label in the working tree" >&2
-    failed=1
-  fi
-  if (( ${#history_revisions[@]} > 0 )) &&
-    git grep -I -n -F -- "$pattern" "${history_revisions[@]}" -- . \
-      ':(exclude)scripts/public-release-scan.sh'; then
-    echo "public-release scan: found $label in reachable Git history" >&2
-    failed=1
-  fi
+  local label=$1 pattern=$2 hits
+  hits=$(run_search rg --hidden --glob '!.git' --glob '!.git/**' --glob '!scripts/public-release-scan.sh' -n -F -- "$pattern" .)
+  report_hits "$label" 'the working tree' "$hits"
+  hits=$(history_grep '' '' -F -- "$pattern")
+  report_hits "$label" 'reachable Git history' "$hits"
 }
 
 scan_regex() {
-  local label=$1
-  local pattern=$2
-  if rg --hidden --glob '!.git' --glob '!.git/**' --glob '!LICENSE' --glob '!scripts/public-release-scan.sh' \
-    -n -i -- "$pattern" .; then
-    echo "public-release scan: found $label in the working tree" >&2
-    failed=1
-  fi
-  if (( ${#history_revisions[@]} > 0 )) &&
-    git grep -I -n -i -E -- "$pattern" "${history_revisions[@]}" -- . \
-      ':(exclude)LICENSE' ':(exclude)scripts/public-release-scan.sh'; then
-    echo "public-release scan: found $label in reachable Git history" >&2
-    failed=1
-  fi
+  local label=$1 pattern=$2 hits
+  hits=$(run_search rg --hidden --glob '!.git' --glob '!.git/**' --glob '!LICENSE' --glob '!scripts/public-release-scan.sh' \
+    -n -i -- "$pattern" .)
+  report_hits "$label" 'the working tree' "$hits"
+  hits=$(history_grep LICENSE '' -i -E -- "$pattern")
+  report_hits "$label" 'reachable Git history' "$hits"
 }
 
 # Runs a search whose no-match status is 1 and whose error statuses are >1, so a
@@ -78,8 +160,8 @@ scan_regex() {
 run_search() {
   local status=0
   "$@" || status=$?
-  if (( status > 1 )); then
-    echo "public-release scan: search command failed with status $status: $*" >&2
+  if ((status > 1)); then
+    echo "public-release scan: ${1##*/} search failed with status $status" >&2
     exit 2
   fi
 }
@@ -300,7 +382,7 @@ run_refused_identifier_negative_control() (
   echo "public-release scan: refused-identifier negative controls passed."
 )
 
-# Case-sensitive twin of sift_hits and scan_fixed_allowing, for patterns such as
+# Case-sensitive twin of sift_hits, for patterns such as
 # the macOS home prefix whose lowercase form is an ordinary URL path segment.
 sift_hits_case_sensitive() {
   local pattern=$1
@@ -314,63 +396,20 @@ sift_hits_case_sensitive() {
 }
 
 scan_fixed_case_sensitive_allowing() {
-  local label=$1
-  local pattern=$2
-  local allowed=$3
-  local hits
+  local label=$1 pattern=$2 allowed=$3 hits
 
   hits=$(run_search rg --hidden --glob '!.git' --glob '!.git/**' \
     --glob '!scripts/public-release-scan.sh' -n -F -- "$pattern" . |
     sift_hits_case_sensitive "$pattern" "$allowed")
-  if [[ -n $hits ]]; then
-    printf '%s\n' "$hits"
-    echo "public-release scan: found $label in the working tree" >&2
-    failed=1
-  fi
-
-  if (( ${#history_revisions[@]} > 0 )); then
-    hits=$(run_search git grep -I -n -F -- "$pattern" "${history_revisions[@]}" -- . \
-      ':(exclude)scripts/public-release-scan.sh' |
-      sift_hits_case_sensitive "$pattern" "$allowed")
-    if [[ -n $hits ]]; then
-      printf '%s\n' "$hits"
-      echo "public-release scan: found $label in reachable Git history" >&2
-      failed=1
-    fi
-  fi
-}
-
-scan_fixed_allowing() {
-  local label=$1
-  local pattern=$2
-  local allowed=$3
-  local hits
-
-  hits=$(run_search rg --hidden --glob '!.git' --glob '!.git/**' \
-    --glob '!scripts/public-release-scan.sh' -n -i -F -- "$pattern" . |
-    sift_hits "$pattern" "$allowed")
-  if [[ -n $hits ]]; then
-    printf '%s\n' "$hits"
-    echo "public-release scan: found $label in the working tree" >&2
-    failed=1
-  fi
-
-  if (( ${#history_revisions[@]} > 0 )); then
-    hits=$(run_search git grep -I -n -i -F -- "$pattern" "${history_revisions[@]}" -- . \
-      ':(exclude)scripts/public-release-scan.sh' |
-      sift_hits "$pattern" "$allowed")
-    if [[ -n $hits ]]; then
-      printf '%s\n' "$hits"
-      echo "public-release scan: found $label in reachable Git history" >&2
-      failed=1
-    fi
-  fi
+  report_hits "$label" 'the working tree' "$hits"
+  hits=$(history_grep '' '' -F -- "$pattern" | sift_hits_case_sensitive "$pattern" "$allowed")
+  report_hits "$label" 'reachable Git history' "$hits"
 }
 
 # These three exact records are the only source-identifier hits tolerated from
 # the imported protocol's published revisions. This filter runs on history
 # results only; the working-tree check above remains unchanged. Strip only the
-# revision prefix emitted by git grep, then compare path, line number and content.
+# blob prefix, then compare path, line number and content.
 protocol_history_line_1="backlog/docs/doc-0001 - Agent-fan-out-protocol-canonical.md:2035:The authority is \`m7kni/loopwatch\`'s \`schema/README.md\` and \`schema/loop-report.schema.json\`, pinned"
 protocol_history_line_2="backlog/docs/doc-0001 - Agent-fan-out-protocol-canonical.md:2043:is an explicit top-level \`wave-notify receiver: https://loopwatch.m7kni.com\` line in loopwatch's"
 protocol_history_line_3='backlog/docs/doc-0001 - Agent-fan-out-protocol-canonical.md:2067:  "repo": "m7kni/loopwatch",'
@@ -389,35 +428,20 @@ history_line_is_protocol_allowance() {
 }
 
 scan_fixed_allowing_history_exact() {
-  local label=$1
-  local pattern=$2
-  local allowed=$3
-  local hits
+  local label=$1 pattern=$2 allowed=$3 hits
 
   hits=$(run_search rg --hidden --glob '!.git' --glob '!.git/**' \
     --glob '!scripts/public-release-scan.sh' -n -i -F -- "$pattern" . |
     sift_hits "$pattern" "$allowed")
-  if [[ -n $hits ]]; then
-    printf '%s\n' "$hits"
-    echo "public-release scan: found $label in the working tree" >&2
-    failed=1
-  fi
-
-  if (( ${#history_revisions[@]} > 0 )); then
-    hits=$(run_search git grep -I -n -i -F -- "$pattern" "${history_revisions[@]}" -- . \
-      ':(exclude)scripts/public-release-scan.sh' |
-      sift_hits "$pattern" "$allowed" |
-      while IFS= read -r hit || [[ -n $hit ]]; do
-        if ! history_line_is_protocol_allowance "$hit"; then
-          printf '%s\n' "$hit"
-        fi
-      done)
-    if [[ -n $hits ]]; then
-      printf '%s\n' "$hits"
-      echo "public-release scan: found $label in reachable Git history" >&2
-      failed=1
-    fi
-  fi
+  report_hits "$label" 'the working tree' "$hits"
+  hits=$(history_grep '' '' -i -F -- "$pattern" |
+    sift_hits "$pattern" "$allowed" |
+    while IFS= read -r hit || [[ -n $hit ]]; do
+      if ! history_line_is_protocol_allowance "$hit"; then
+        printf '%s\n' "$hit"
+      fi
+    done)
+  report_hits "$label" 'reachable Git history' "$hits"
 }
 
 # Source-environment identity comes from an ERE passed IN BY ENVIRONMENT, never
@@ -598,7 +622,11 @@ scan_regex "a private IPv4 HTTP endpoint" \
   'https?://(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)'
 
 for forbidden_file in terraform.tfvars .env .envrc config.json; do
-  if find . -path './.git' -prune -o -type f -name "$forbidden_file" -print | grep -q .; then
+  if ! hits=$(find . -path './.git' -prune -o -type f -name "$forbidden_file" -print); then
+    echo 'public-release scan: could not enumerate working-tree files' >&2
+    exit 2
+  fi
+  if [[ -n $hits ]]; then
     echo "public-release scan: found forbidden file name $forbidden_file" >&2
     failed=1
   fi
