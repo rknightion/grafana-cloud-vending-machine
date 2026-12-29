@@ -157,7 +157,8 @@ kubectl get pushsecrets,externalsecrets -n grafana-vending
 kubectl get providerconfigs.grafana.m.crossplane.io -n grafana-vending
 ```
 
-The request becomes `Ready` only when every currently desired composed resource reports `Ready`.
+The request becomes `Ready` only when every currently desired composed resource is ready. See
+[Troubleshooting](troubleshooting.md#request-never-becomes-ready) for how readiness is determined.
 Rotating-token resources render one reconciliation after Grafana assigns the parent
 service-account or policy ID, so a brand-new request takes at least two reconciliation passes
 before its credentials exist.

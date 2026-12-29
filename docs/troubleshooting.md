@@ -10,7 +10,8 @@ reader: operator
 ## Request never becomes Ready
 
 **Cause.** `GrafanaCloudStackRequest` becomes `Ready` only when every currently desired composed
-resource reports `Ready`. Rotating-token resources (`StackServiceAccountRotatingToken`,
+resource is ready. An observed Grafana `ProviderConfig` counts as ready without a `Ready`
+condition; other composed resources need `Ready=True`. Rotating-token resources (`StackServiceAccountRotatingToken`,
 `AccessPolicyRotatingToken`) are intentionally rendered one reconciliation *after* Grafana
 reports the parent service-account or access-policy ID — a brand-new request is expected to take
 at least two reconciliation passes.
@@ -37,6 +38,12 @@ version. Inspect that stack's conditions and deletion status. For `StackContextP
 its observed stack identity and the dependencies needed by the request, including the organisation
 ProviderConfig and managed Stack for Cloud Integrations. Wait for reconciliation after correcting
 the missing dependency. An armed or deleting stack cannot admit new dependent resources.
+
+For k6, an `unknown organization` or a region or usage refusal can mean that the referenced
+stack's organisation is missing or disallowed in the k6 Composition's own registry. Update that
+registry to match the approved stack configuration and wait for reconciliation. The function
+stops reconciliation before applying or deleting children on this error. See
+[Platform configuration](configuration.md#platform-configuration).
 
 ## Two controllers fighting over the same resource
 
