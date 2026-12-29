@@ -31,8 +31,14 @@ configs:
             end
             return health
           end
+          local is_package = (obj.apiVersion == "pkg.crossplane.io/v1" or obj.apiVersion == "pkg.crossplane.io/v1beta1") and
+            (obj.kind == "Provider" or obj.kind == "ProviderRevision" or
+             obj.kind == "Function" or obj.kind == "FunctionRevision" or
+             obj.kind == "Configuration" or obj.kind == "ConfigurationRevision")
           for _, condition in ipairs(obj.status.conditions) do
-            if (condition.type == "Synced" or condition.type == "LastAsyncOperation") and condition.status == "False" then
+            if condition.status == "False" and
+              (condition.type == "Synced" or condition.type == "LastAsyncOperation" or
+               (is_package and (condition.type == "Healthy" or condition.type == "RevisionHealthy"))) then
               health.status = "Degraded"
               health.message = condition.message or condition.reason
               return health
