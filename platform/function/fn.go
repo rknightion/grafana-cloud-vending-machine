@@ -579,9 +579,13 @@ func setAccessCompositeReadiness(rsp *fnv1.RunFunctionResponse, admitted bool) e
 
 func markObservedResourcesReady(desired map[resource.Name]*resource.DesiredComposed, observed map[resource.Name]resource.ObservedComposed) {
 	for name, desiredResource := range desired {
-		if name == "provider-config" {
-			// The provider only writes Ready after a managed resource uses this
-			// config, so observed existence is the readiness signal for it.
+		if desiredResource == nil || desiredResource.Resource == nil {
+			continue
+		}
+		gvk := desiredResource.Resource.GroupVersionKind()
+		if gvk.Group == "grafana.m.crossplane.io" && gvk.Kind == "ProviderConfig" {
+			// Grafana ProviderConfigs do not need a Ready condition to be
+			// usable. Observed existence is their readiness signal.
 			if observedExists(observed, name) {
 				desiredResource.Ready = resource.ReadyTrue
 			}
