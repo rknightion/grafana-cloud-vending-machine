@@ -42,7 +42,7 @@ before requests can be admitted.
 | ESO Helm chart | Manifest-pinned | `deploy/argocd/external-secrets.yaml` (`targetRevision:`) | Last release before the open AWS PushSecret creation regression |
 | Cosign verification image | Manifest tag, immutable digest | `platform/function/install.yaml`, `platform/provider/provider-grafana.yaml` (`cosign/cosign:`) | Verifies the Grafana provider and this repository's function package |
 | Composition function SDK | Go module pin | `platform/function/go.mod` (`github.com/crossplane/function-sdk-go v`) | Pinned by the function Go module |
-| Vending composition function | sha256:6c03be0723b2aa9c379f7a280952d59d2ba20dbb1cffd6d84c79c75c99f8fc32 | `platform/function/install.yaml` (`function-grafana-vending@sha256:6c03be0723b2aa9c379f7a280952d59d2ba20dbb1cffd6d84c79c75c99f8fc32`) | Signed amd64/arm64 package |
+| Vending composition function | sha256:e282af080378caf25a538038bd1d93db51cf866c8bea480bf7dc4c6af6e4178d | `platform/function/install.yaml` (`function-grafana-vending@sha256:e282af080378caf25a538038bd1d93db51cf866c8bea480bf7dc4c6af6e4178d`) | Signed amd64/arm64 package |
 
 The Grafana Crossplane provider describes itself as experimental and unsupported. The v2.15.0 tag is
 generated from Terraform provider 4.46.0. It is pinned by digest and Cosign-verified against the
@@ -84,7 +84,9 @@ The repository function workflow:
 
 platform/function/install.yaml must pin the resulting signed digest for production. A fork must also change the package repository and the expected Cosign workflow identity. If the package is private, provide a dedicated read-only registry credential through an external secret; do not commit a Docker config or reuse a developer token.
 
-The supplied install manifest's verification Job is named `verify-function-grafana-vending`; it verifies the pinned function package against this repository's exact main-branch workflow identity before Crossplane installs it. The Job is a `PreSync` hook with `BeforeHookCreation`, so Argo CD deletes the preceding Job before recreating it. Updating the function package pin changes its immutable digest only in the Job verification argument and the Function's `spec.package`.
+The supplied install manifest's verification Job is named `verify-function-grafana-vending`; it verifies the pinned function package against this repository's exact main-branch workflow identity before Crossplane installs it. The Job is a `PreSync` hook with `BeforeHookCreation`, so Argo CD deletes the preceding Job before recreating it. When changing the pin, set the same digest in the Job verification argument, the Function's `spec.package` and the table above. Record the publishing run's full commit SHA in the `Package source` comment. Release pull requests run `just check-release-function` to verify that commit against the signing certificate and compare the package inputs.
+
+**Release note:** Versions v5.0.0 to v5.0.2 ran the previous function package, built from `bd0fe6a`. Apply the new install manifest to run the function built from `7c7068c`.
 
 
 ## Releases

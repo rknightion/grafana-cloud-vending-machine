@@ -53,6 +53,16 @@ jobs:
         with:
           just-version: '1.60.0'
 
+      - name: Install Cosign for the release check
+        if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'release-please--')
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.7
+
+      - name: Verify the release function package
+        if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'release-please--')
+        run: just check-release-function
+
       - name: Read the golangci-lint pin
         id: lint-version
         shell: bash
