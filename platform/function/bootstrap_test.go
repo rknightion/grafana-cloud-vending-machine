@@ -14,12 +14,20 @@ func TestBootstrapContextRequiresIdentityAndSecret(t *testing.T) {
 	config := map[string]any{"spec": map[string]any{"organizations": []any{map[string]any{"name": "example-primary", "providerConfigName": "example-provider", "allowedRegions": []any{"prod-us-central-0"}, "allowedUsages": []any{"development"}}}}}
 	req := &fnv1.RunFunctionRequest{RequiredResources: map[string]*fnv1.Resources{}}
 	rsp := &fnv1.RunFunctionResponse{}
-	if got := serviceBootstrapConfig(req, rsp, xr, config); got["_resolvedK6Stack"] != nil {
+	bootstrap := func() map[string]any {
+		t.Helper()
+		got, err := serviceBootstrapConfig(req, rsp, xr, config)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	if got := bootstrap(); got["_resolvedK6Stack"] != nil {
 		t.Fatal("admitted absent stack")
 	}
 	stack := `{"apiVersion":"platform.example.org/v1beta1","kind":"GrafanaCloudStackRequest","metadata":{"name":"teamdemo01","namespace":"grafana-vending","uid":"stack-uid"},"spec":{"usage":"development","organization":"example-primary","region":"prod-us-central-0"},"status":{"stack":{"id":"123"},"outputSecretPath":"/example/stack","conditions":[{"type":"Ready","status":"True"}]}}`
 	req.RequiredResources[referencedStackRequirement] = &fnv1.Resources{Items: []*fnv1.Resource{{Resource: resource.MustStructJSON(stack)}}}
-	got := serviceBootstrapConfig(req, rsp, xr, config)
+	got := bootstrap()
 	if got["_resolvedK6Stack"] != nil {
 		t.Fatal("admitted absent bootstrap secret")
 	}
@@ -27,11 +35,11 @@ func TestBootstrapContextRequiresIdentityAndSecret(t *testing.T) {
 		t.Fatal("wrong bootstrap selector")
 	}
 	req.RequiredResources["service-bootstrap-token"] = &fnv1.Resources{Items: []*fnv1.Resource{{Resource: resource.MustStructJSON(`{"apiVersion":"v1","kind":"Secret","metadata":{"name":"other","namespace":"grafana-vending"},"data":{"attribute.key":"cGxhY2Vob2xkZXI="}}`)}}}
-	if got := serviceBootstrapConfig(req, rsp, xr, config); got["_resolvedK6Stack"] != nil {
+	if got := bootstrap(); got["_resolvedK6Stack"] != nil {
 		t.Fatal("admitted wrong secret")
 	}
 	req.RequiredResources["service-bootstrap-token"].Items[0].Resource = resource.MustStructJSON(`{"apiVersion":"v1","kind":"Secret","metadata":{"name":"teamdemo01-token","namespace":"grafana-vending"},"data":{"attribute.key":"cGxhY2Vob2xkZXI="}}`)
-	got = serviceBootstrapConfig(req, rsp, xr, config)
+	got = bootstrap()
 	ctx, ok := got["_resolvedK6Stack"].(map[string]any)
 	if !ok || ctx["usage"] != "development" || ctx["stackId"] != "123" {
 		t.Fatalf("context=%v", got)

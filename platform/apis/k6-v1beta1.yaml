@@ -256,6 +256,18 @@ spec:
         apiVersion: platform.example.org/v1beta1
         kind: GrafanaVendingConfig
         spec:
+          organizations:
+            - name: example-primary
+              providerConfigName: grafana-cloud-org-example-primary
+              allowedRegions: [prod-us-central-0]
+              allowedUsages: [development, production]
+            - name: example-secondary
+              providerConfigName: grafana-cloud-org-example-secondary
+              allowedRegions: [prod-eu-west-0]
+              allowedUsages: [development, production]
+          secretStoreRef:
+            name: grafana-vending-secrets
+            kind: SecretStore
           k6LimitProfiles:
             - usage: development
               vuhMaxPerMonth: 100

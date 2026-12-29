@@ -42,8 +42,16 @@ Keep providerName stable when switching ownership. A change from generic_oauth t
 
 ## Platform configuration
 
-The Composition input (a `GrafanaVendingConfig` object embedded in
-`platform/apis/stack-v1beta1.yaml`) is the platform-owned policy boundary. It controls:
+Each Composition that resolves organisations carries its own `organizations` registry in its
+`GrafanaVendingConfig` input. A product Composition does not inherit the stack Composition's
+registry. When you add an organisation, edit the registry in the stack Composition and in each
+product Composition that should serve it. Check the allowed regions and usages for that product.
+If a product writes or reads credentials through an external secret store, configure its own
+`secretStoreRef` where the renderer uses one.
+
+The `GrafanaVendingConfig` inputs in
+[`platform/apis/`](https://github.com/rknightion/grafana-cloud-vending-machine/tree/main/platform/apis)
+set the platform-owned policy:
 
 | Field | Description |
 | --- | --- |

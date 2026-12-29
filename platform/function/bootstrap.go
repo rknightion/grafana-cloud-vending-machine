@@ -11,12 +11,14 @@ import (
 	"github.com/crossplane/function-sdk-go/resource"
 )
 
+const serviceBootstrapTokenRequirement = "service-bootstrap-token"
+
 // serviceBootstrapConfig passes only identity-bound references, never credential
 // values, from the stack and its existing bootstrap Secret to product renderers.
-func serviceBootstrapConfig(req *fnv1.RunFunctionRequest, rsp *fnv1.RunFunctionResponse, xr, config map[string]any) map[string]any {
+func serviceBootstrapConfig(req *fnv1.RunFunctionRequest, rsp *fnv1.RunFunctionResponse, xr, config map[string]any) (map[string]any, error) {
 	kind, _ := xr["kind"].(string)
 	if kind != "GrafanaK6Project" && kind != "GrafanaSyntheticMonitoring" {
-		return config
+		return config, nil
 	}
 	result := make(map[string]any, len(config)+1)
 	for key, value := range config {
@@ -26,7 +28,7 @@ func serviceBootstrapConfig(req *fnv1.RunFunctionRequest, rsp *fnv1.RunFunctionR
 	}
 	stacks, resolved, err := request.GetRequiredResource(req, referencedStackRequirement)
 	if err != nil || !resolved || len(stacks) != 1 || stacks[0].Resource == nil {
-		return result
+		return result, nil
 	}
 	stack := stacks[0].Resource.UnstructuredContent()
 	meta, _ := xr["metadata"].(map[string]any)
@@ -34,7 +36,7 @@ func serviceBootstrapConfig(req *fnv1.RunFunctionRequest, rsp *fnv1.RunFunctionR
 	name := accessStackReference(xr)
 	apiVersion, _ := xr["apiVersion"].(string)
 	if !requiredStackIdentityMatches(stack, name, namespace, apiVersion) || !requiredStackReady(stack) {
-		return result
+		return result, nil
 	}
 	spec, _ := stack["spec"].(map[string]any)
 	status, _ := stack["status"].(map[string]any)
@@ -42,7 +44,7 @@ func serviceBootstrapConfig(req *fnv1.RunFunctionRequest, rsp *fnv1.RunFunctionR
 	stackID := stringValue(identity, "id", "")
 	output := stringValue(status, "outputSecretPath", "")
 	if stackID == "" || output == "" || stringValue(spec, "usage", "") == "" {
-		return result
+		return result, nil
 	}
 	secretName, secretKey := name+"-token", "attribute.key"
 	if kind == "GrafanaSyntheticMonitoring" {
@@ -54,10 +56,10 @@ func serviceBootstrapConfig(req *fnv1.RunFunctionRequest, rsp *fnv1.RunFunctionR
 	if rsp.Requirements.Resources == nil {
 		rsp.Requirements.Resources = map[string]*fnv1.ResourceSelector{}
 	}
-	rsp.Requirements.Resources["service-bootstrap-token"] = &fnv1.ResourceSelector{ApiVersion: "v1", Kind: "Secret", Namespace: &namespace, Match: &fnv1.ResourceSelector_MatchName{MatchName: secretName}}
-	secrets, resolved, err := request.GetRequiredResource(req, "service-bootstrap-token")
+	rsp.Requirements.Resources[serviceBootstrapTokenRequirement] = &fnv1.ResourceSelector{ApiVersion: "v1", Kind: "Secret", Namespace: &namespace, Match: &fnv1.ResourceSelector_MatchName{MatchName: secretName}}
+	secrets, resolved, err := request.GetRequiredResource(req, serviceBootstrapTokenRequirement)
 	if err != nil || !resolved || len(secrets) != 1 || secrets[0].Resource == nil {
-		return result
+		return result, nil
 	}
 	secret := secrets[0].Resource.UnstructuredContent()
 	smeta, _ := secret["metadata"].(map[string]any)
@@ -65,20 +67,20 @@ func serviceBootstrapConfig(req *fnv1.RunFunctionRequest, rsp *fnv1.RunFunctionR
 	encoded, _ := data[secretKey].(string)
 	decoded, err := base64.StdEncoding.DecodeString(encoded)
 	if secret["apiVersion"] != "v1" || secret["kind"] != "Secret" || smeta["name"] != secretName || smeta["namespace"] != namespace || smeta["deletionTimestamp"] != nil || err != nil || len(decoded) == 0 {
-		return result
+		return result, nil
 	}
 	ref := map[string]any{"name": secretName, "key": secretKey, "ready": true}
 	if kind == "GrafanaK6Project" {
 		organization, err := configuredPlatformSettings(config).resolveOrganization(stringValue(spec, "organization", ""), stringValue(spec, "region", ""), stringValue(spec, "usage", ""))
 		if err != nil {
-			return result
+			return result, err
 		}
 		result["_resolvedK6Stack"] = map[string]any{"organizationProviderConfigName": organization.providerConfigName, "usage": spec["usage"], "stackId": stackID, "outputSecretPath": output, "serviceAccountTokenSecret": ref}
 	} else {
 		stackMeta, _ := stack["metadata"].(map[string]any)
 		result["referencedStack"] = map[string]any{"name": name, "namespace": namespace, "uid": stackMeta["uid"], "stackID": stackID, "region": spec["region"], "organization": spec["organization"], "usage": spec["usage"], "outputSecretPath": output, "bootstrapSecretRef": ref}
 	}
-	return result
+	return result, nil
 }
 
 // A temporary prerequisite failure must not withdraw an existing product tree.

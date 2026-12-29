@@ -124,7 +124,13 @@ func (f *Function) RunFunction(_ context.Context, req *fnv1.RunFunctionRequest) 
 		response.Fatal(rsp, errors.Errorf("composite kind %q is registered but not implemented", kind))
 		return rsp, nil
 	}
-	resolvedConfig := provisioningConnectionCredentialConfig(req, rsp, content, serviceBootstrapConfig(req, rsp, content, rendererConfig(req, content, config)))
+	resolvedConfig, err := serviceBootstrapConfig(req, rsp, content, rendererConfig(req, content, config))
+	if err != nil {
+		// Fatal stops Crossplane before apply and garbage collection.
+		response.Fatal(rsp, err)
+		return rsp, nil
+	}
+	resolvedConfig = provisioningConnectionCredentialConfig(req, rsp, content, resolvedConfig)
 	resolvedConfig = projectContentCredentialConfig(req, rsp, content, resolvedConfig)
 	productContextReady := true
 	if renderer.observedStackContext {
@@ -154,6 +160,18 @@ func (f *Function) RunFunction(_ context.Context, req *fnv1.RunFunctionRequest) 
 		_, productContextReady = resolvedConfig["referencedStack"]
 	}
 	if !productContextReady && len(observed) > 0 {
+		lookups := req.GetRequiredResources()
+		_, stackFetched := lookups[referencedStackRequirement]
+		_, secretFetched := lookups[serviceBootstrapTokenRequirement]
+		secretRequested := rsp.GetRequirements().GetResources()[serviceBootstrapTokenRequirement] != nil
+		if !stackFetched || (secretRequested && !secretFetched) {
+			// Fatal stops resource lookups too. Let Crossplane fetch pending
+			// prerequisites, retaining the stack selector on the Secret round.
+			if _, err := accessResourcesAdmittedWithRequest(req, rsp, content); err != nil {
+				response.Fatal(rsp, err)
+			}
+			return rsp, nil
+		}
 		response.Fatal(rsp, errors.New("waiting for trusted product bootstrap context; preserving existing composed resources"))
 		return rsp, nil
 	}
