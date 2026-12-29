@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -53,7 +54,8 @@ func TestPublicReleaseScanRejectsForbiddenFilenames(t *testing.T) {
 	cmd.Dir = dir
 	cmd.Env = append(cmd.Environ(), "GCVM_IDENTIFIER_PATTERN=synthetic_history_marker")
 	out, err := cmd.CombinedOutput()
-	if failure, ok := err.(*exec.ExitError); !ok || failure.ExitCode() != 1 || !strings.Contains(string(out), "found forbidden file name .env") {
+	var failure *exec.ExitError
+	if !errors.As(err, &failure) || failure.ExitCode() != 1 || !strings.Contains(string(out), "found forbidden file name .env") {
 		t.Fatalf("expected forbidden filenames to fail with exit 1, got %v\n%s", err, out)
 	}
 }
