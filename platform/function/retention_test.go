@@ -13,7 +13,7 @@ func TestRetentionClassRendersPlatformOwnedDurableFanout(t *testing.T) {
 		"name":       "long-term",
 		"configType": "ALLOY",
 		"contents":   `prometheus.remote_write "durable_metrics" {}`,
-		"matchers":   []any{`{environment=~".+"}`},
+		"matchers":   []any{`environment=~".+"`},
 	}
 	desired := map[resource.Name]*resource.DesiredComposed{}
 	if err := addRetentionFanout(desired, retentionTestXR("long-term"), nil, retentionTestConfig(profile)); err != nil {
@@ -79,7 +79,7 @@ func TestRetentionClassOmittedDoesNotRender(t *testing.T) {
 func TestRetentionClassIsRenderedByStackRequest(t *testing.T) {
 	claim := stackDocument(map[string]any{"retention": map[string]any{"class": "long-term"}})
 	input := retentionTestConfig(map[string]any{
-		"name": "long-term", "contents": "platform-owned pipeline", "matchers": []any{"{environment=~\".+\"}"},
+		"name": "long-term", "contents": "platform-owned pipeline", "matchers": []any{`environment=~".+"`},
 	})
 	rsp := runStackWithInput(t, claim, foundationReadyObserved(), mustJSON(input))
 	if _, found := rsp.GetDesired().GetResources()["retention-fanout"]; !found {
@@ -91,7 +91,7 @@ func TestRetentionClassAcceptsKeyedPlatformProfile(t *testing.T) {
 	desired := map[resource.Name]*resource.DesiredComposed{}
 	config := map[string]any{"spec": map[string]any{"retentionProfiles": map[string]any{
 		"long-term": map[string]any{
-			"configType": "OTEL", "contents": "platform-owned OTEL pipeline", "matchers": []any{"{environment=~\".+\"}"},
+			"configType": "OTEL", "contents": "platform-owned OTEL pipeline", "matchers": []any{`environment=~".+"`},
 		},
 	}}}
 	if err := addRetentionFanout(desired, retentionTestXR("long-term"), nil, config); err != nil {
@@ -113,7 +113,7 @@ func TestRetentionClassRequiresValidPlatformProfile(t *testing.T) {
 		{
 			name: "missing contents",
 			profile: map[string]any{
-				"name": "long-term", "matchers": []any{`{environment=~".+"}`},
+				"name": "long-term", "matchers": []any{`environment=~".+"`},
 			},
 			want: "must set contents",
 		},
@@ -128,7 +128,7 @@ func TestRetentionClassRequiresValidPlatformProfile(t *testing.T) {
 			name: "unsupported config type",
 			profile: map[string]any{
 				"name": "long-term", "configType": "JSON", "contents": "platform-owned pipeline",
-				"matchers": []any{`{environment=~".+"}`},
+				"matchers": []any{`environment=~".+"`},
 			},
 			want: "configType must be ALLOY or OTEL",
 		},
@@ -156,7 +156,7 @@ func TestRetentionClassRejectsUnrecognisedRetentionFields(t *testing.T) {
 	}
 	desired := map[resource.Name]*resource.DesiredComposed{}
 	err := addRetentionFanout(desired, xr, nil, retentionTestConfig(map[string]any{
-		"name": "long-term", "contents": "platform-owned pipeline", "matchers": []any{"{environment=~\".+\"}"},
+		"name": "long-term", "contents": "platform-owned pipeline", "matchers": []any{`environment=~".+"`},
 	}))
 	if err == nil || !strings.Contains(err.Error(), "retention supports only class") {
 		t.Fatalf("period field error = %v, want retention field rejection", err)

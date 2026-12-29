@@ -102,7 +102,7 @@ func TestFleetCredentialWaitsForObservedIDsAndNeverEmbedsToken(t *testing.T) {
 
 func fleetConfig() map[string]any {
 	return map[string]any{"spec": map[string]any{"fleetPipelineProfiles": []any{map[string]any{
-		"name": "standard", "matchers": []any{`{environment=~".+"}`},
+		"name": "standard", "matchers": []any{`environment=~".+"`},
 		"labels": map[string]any{"team": "platform-team", "cost-centre": "platform-cost-centre", "environment": "platform-environment"},
 	}}}}
 }

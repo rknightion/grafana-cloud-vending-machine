@@ -73,14 +73,14 @@ spec:
           fleetPipelineProfiles:
             - name: standard
               matchers:
-                - '{environment=~".+"}'
+                - 'environment=~".+"'
               labels:
                 team: platform-team
                 cost-centre: platform-cost-centre
                 environment: platform-environment
             - name: regulated
               matchers:
-                - '{environment=~".+"}'
+                - 'environment=~".+"'
               labels:
                 team: platform-team
                 cost-centre: platform-cost-centre
