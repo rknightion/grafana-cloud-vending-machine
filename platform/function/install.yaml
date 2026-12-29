@@ -112,6 +112,7 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-wave: "4"
 spec:
+  # Package source: bd0fe6a63a05f3efe5d48f74b279a37445ecbbdf
   package: ghcr.io/rknightion/grafana-cloud-vending-machine/function-grafana-vending@sha256:6c03be0723b2aa9c379f7a280952d59d2ba20dbb1cffd6d84c79c75c99f8fc32
   packagePullPolicy: IfNotPresent
   revisionActivationPolicy: Automatic

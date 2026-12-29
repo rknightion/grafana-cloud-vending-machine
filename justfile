@@ -113,6 +113,35 @@ spec-check:
     "$quint_bin" run "$spec" --backend=typescript --main=oncallidentity_journal --invariant=safetyInvariants --max-samples=250 --max-steps=25 --seed=0x20260380 --verbosity=1
     "$quint_bin" test "$spec" --backend=typescript --main=oncallidentity_journal --seed=0x20260380 --verbosity=1
 
+# verify the signed function and compare release inputs with its source on main
+[group('check')]
+[script('bash')]
+check-release-function:
+    set -euo pipefail
+    manifest=platform/function/install.yaml
+    source_sha=$(awk '/^  # Package source: / {print $4}' "$manifest")
+    package=$(awk '/^  package: / {print $2}' "$manifest")
+    [[ $source_sha =~ ^[0-9a-f]{40}$ && $package =~ ^ghcr\.io/[^[:space:]]+@sha256:[0-9a-f]{64}$ ]]
+    git merge-base --is-ancestor "$source_sha" HEAD
+    verifier=$(awk '$1 == "-" && $2 ~ /@sha256:/ {print $2}' "$manifest")
+    [[ $verifier == "$package" ]] || { echo 'Function and verifier must pin the same package' >&2; exit 1; }
+    cosign verify --certificate-oidc-issuer=https://token.actions.githubusercontent.com \
+        --certificate-identity=https://github.com/rknightion/grafana-cloud-vending-machine/.github/workflows/publish-function.yml@refs/heads/main \
+        --certificate-github-workflow-sha="$source_sha" "$package" >/dev/null
+
+    # Match the publish workflow: test imports can move a module between require blocks.
+    modules() {
+        git show "$1:platform/function/go.mod" | awk '
+            {sub(/\/\/ indirect/, ""); sub(/^[[:space:]]+/, ""); sub(/[[:space:]]+$/, "")}
+            NF && $0 != "require (" && $0 != ")"' | sort
+    }
+    published=$(modules "$source_sha")
+    release=$(modules HEAD)
+    [[ $published == "$release" ]] || { echo 'Function module versions differ' >&2; exit 1; }
+    git diff --exit-code --name-only --no-renames "$source_sha" HEAD -- \
+        'platform/function/*.go' ':!platform/function/*_test.go' platform/function/go.sum \
+        platform/function/Dockerfile platform/function/.dockerignore platform/function/package/
+
 # run the local validation gate shared with hosted CI
 [group('check')]
 [no-exit-message]
