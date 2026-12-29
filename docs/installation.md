@@ -142,7 +142,6 @@ credential exists at its configured remote path first — see [Secrets](secrets.
 ```bash
 kubectl create namespace grafana-vending
 kubectl apply -k platform
-kubectl apply -k deploy/aws
 ```
 
 `platform/` installs the Grafana provider (with signature verification), the vending
@@ -159,17 +158,22 @@ Composition name unchanged. If the Composition is absent or renamed, the binding
 `parameterNotFoundAction: Deny` causes requests for that surface to be rejected at admission;
 `kubectl` and Argo CD report the denial against the named policy.
 
-Wait for the provider and function to become healthy:
+Wait for both packages to report `Healthy=True`:
 
 ```bash
 kubectl wait provider.pkg.crossplane.io/provider-grafana \
-  --for=condition=HealthyPackageRevision \
-  --timeout=10m
-
+  --for=condition=Healthy \
+  --timeout=10m &&
 kubectl wait function.pkg.crossplane.io/function-grafana-vending \
-  --for=condition=HealthyPackageRevision \
+  --for=condition=Healthy \
   --timeout=10m
+```
 
+Apply the AWS overlay only after both waits succeed. The Grafana provider installs the
+`ProviderConfig` CRD that the overlay needs.
+
+```bash
+kubectl apply -k deploy/aws
 kubectl get providerconfig.grafana.m.crossplane.io -n grafana-vending
 ```
 
