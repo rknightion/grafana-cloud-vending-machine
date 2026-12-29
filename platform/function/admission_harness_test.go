@@ -313,7 +313,7 @@ func TestAdmissionEnvInstallsAllXRDsAndAdmitsCatalogExamples(t *testing.T) {
 	if got, want := len(examples), 25; got < want {
 		t.Fatalf("catalog examples admitted = %d, want %d", got, want)
 	}
-	if got, want := len(exclusions), 1; got != want {
+	if got, want := len(exclusions), 0; got != want {
 		t.Fatalf("catalog exclusions = %d, want %d", got, want)
 	}
 	t.Logf("catalog examples admitted=%d excluded=%d", len(examples), len(exclusions))
