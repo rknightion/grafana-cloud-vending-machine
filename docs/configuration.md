@@ -55,9 +55,14 @@ The Composition input (a `GrafanaVendingConfig` object embedded in
 | `secretStoreRef` | The platform store for generated and platform-owned credentials. Either a namespaced `SecretStore` or a `ClusterSecretStore`. |
 | `consumerSecretStoreRef` | Required by `GrafanaProvisioningConnection`, in `platform/apis/provisioning-connection-v1beta1.yaml`. Names the store that claims read Git Sync credentials from. It needs its own reader identity and cannot be the platform store. |
 | `approvedCredentials` | Secrets that `GrafanaCloudIntegrations`, `GrafanaDatasourceAccess` and `GrafanaAssistantGovernance` requests may reference. Set it in the Composition for each kind. It is empty by default. See [Approved request credentials](#approved-request-credentials). |
-| `fleetPipelineProfiles` | Required by `GrafanaFleetPipelines`. Each selectable profile supplies at least one matcher plus platform-owned `team`, `cost-centre`, and `environment` labels; the shipped `standard` profile is defined in `platform/apis/fleet-v1beta1.yaml`. Requests select a name and cannot supply pipeline contents or attribution values. |
+| `fleetPipelineProfiles` | Required by `GrafanaFleetPipelines`. Each selectable profile supplies at least one matcher plus platform-owned `team`, `cost-centre`, and `environment` labels. Requests select a name and cannot supply pipeline contents or attribution values. |
 | `ssoProfiles` | Approved OAuth or SAML settings and Secret references. |
 | `incidentProfiles` | Approved relay URLs and authorization Secret references. |
+
+The `standard` and `regulated` Fleet profiles in
+[`fleet-v1beta1.yaml`](https://github.com/rknightion/grafana-cloud-vending-machine/blob/main/platform/apis/fleet-v1beta1.yaml)
+use the unbraced matcher `environment=~".+"`. The renderer passes custom profile matchers to the
+Pipeline unchanged, so use unbraced expressions when configuring your own profiles.
 
 ### Approved request credentials
 
