@@ -91,6 +91,11 @@ lint:
 test filter="":
     cd platform/function && CGO_ENABLED=1 go test -race -cover {{ if filter != "" { "-run " + quote(filter) } else { "" } }} ./...
 
+# run the Argo CD Lua health fixtures offline
+[group('check')]
+test-argocd filter="":
+    go -C deploy/argocd test -mod=readonly -count=1 {{ if filter != "" { "-run " + quote(filter) } else { "" } }} .
+
 # scan the working tree and reachable Git history for source-environment identifiers
 [group('check')]
 public-release-scan:
@@ -147,6 +152,7 @@ check-release-function:
 [no-exit-message]
 check:
     ./scripts/validate.sh
+    just test-argocd </dev/null
 
 # build the composition function binary for the host platform
 [group('build')]
