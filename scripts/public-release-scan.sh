@@ -622,7 +622,11 @@ scan_regex "a private IPv4 HTTP endpoint" \
   'https?://(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)'
 
 for forbidden_file in terraform.tfvars .env .envrc config.json; do
-  if find . -path './.git' -prune -o -type f -name "$forbidden_file" -print | grep -q .; then
+  if ! hits=$(find . -path './.git' -prune -o -type f -name "$forbidden_file" -print); then
+    echo 'public-release scan: could not enumerate working-tree files' >&2
+    exit 2
+  fi
+  if [[ -n $hits ]]; then
     echo "public-release scan: found forbidden file name $forbidden_file" >&2
     failed=1
   fi
