@@ -65,7 +65,8 @@ realm, and an unavailable policy ID from its existing rotating token. Backend
 connection details must still come from the central observer; an existing
 datasource's URL or tenant configuration is not an authorized recovery source.
 
-If a required identity or credential cannot be recovered, an existing request is
+For an existing request, the function lets a pending Git credential Secret lookup complete
+before rendering. If a required identity or credential cannot be recovered, the request is
 unrenderable and returns Fatal. In the pinned Crossplane 2.3.4 core,
 [`composition_functions.go`](https://github.com/crossplane/crossplane/blob/c2670a735103660d7f436585447f2071bc1de973/internal/controller/apiextensions/composite/composition_functions.go#L460-L461)
 returns from composition at the Fatal branch before garbage collection (line 570)
