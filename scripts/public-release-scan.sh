@@ -639,7 +639,7 @@ if git ls-files --cached --others --exclude-standard | rg -i "$archive_pattern";
   failed=1
 fi
 
-if git log --all --format= --name-only | \
+if git log --all --root --diff-merges=separate --format= --name-only --no-renames | \
   rg -i "$archive_pattern"; then
   echo "public-release scan: found a tracked archive, binary, key container, or local database in reachable Git history" >&2
   failed=1
