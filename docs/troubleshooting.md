@@ -33,6 +33,11 @@ report `StackLookupPending`, `StackNotFound`, `StackNotReady`, `StackDeleting`,
 `StackDeletionArmed` or `StackContextPending`. The last reason means the stack is Ready but
 the trusted context needed by the request is still pending.
 
+`StackLookupPending` means Crossplane has not yet returned the lookup result. Wait for the
+lookup to complete; `StackNotFound` means it returned no matching stack. For existing product
+resources, a completed lookup that cannot provide the required context stops reconciliation
+before existing children are applied or removed.
+
 **Fix.** Check that `spec.stackRef.name` names a stack request in the same namespace and API
 version. Inspect that stack's conditions and deletion status. For `StackContextPending`, check
 its observed stack identity and the dependencies needed by the request, including the organisation
@@ -44,6 +49,25 @@ stack's organisation is missing or disallowed in the k6 Composition's own regist
 registry to match the approved stack configuration and wait for reconciliation. The function
 stops reconciliation before applying or deleting children on this error. See
 [Platform configuration](configuration.md#platform-configuration).
+
+## Alerting routing waiting for OnCall
+
+An existing `GrafanaAlertingRouting` request waits while Crossplane looks up its referenced
+OnCall receiver and, for `grafana_alerting`, the managed Integration. If the lookup completes
+without the required receiver or Integration, or the receiver is not ready, reconciliation
+stops to preserve existing children. Check that `onCallRef.name` selects a ready OnCall request
+in the same namespace and stack, and inspect its Integration when applicable. Wait for
+reconciliation after restoring the dependency.
+
+## Git provisioning connection waits for its credential
+
+An existing `GrafanaProvisioningConnection` waits for Crossplane to look up its credential
+Secret. If the lookup completes without a usable credential and both the Securevalue and
+Connection have been observed, reconciliation reports
+`provisioning credential is not materialised; refusing to withdraw the existing connection`
+and preserves the children. Check the `ExternalSecret` and its target Secret named
+`<request-name>-credential` in the request's namespace. The Secret must contain a non-empty
+`privateKey` entry. Restore the secret-store source and wait for reconciliation.
 
 ## Two controllers fighting over the same resource
 
