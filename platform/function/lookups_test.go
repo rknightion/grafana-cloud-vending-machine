@@ -64,6 +64,13 @@ func TestExistingSurfaceLookupRounds(t *testing.T) {
 				Input: resource.MustStructJSON(mustJSON(input)),
 			}
 			checkLookupRound(t, req, pending...)
+			if kind == "GrafanaAsserts" {
+				req.RequiredResources = map[string]*fnv1.Resources{referencedStackRequirement: requiredStackResource("teamdemo01", "grafana-vending", "False")}
+				rsp, err := (&Function{}).RunFunction(t.Context(), req)
+				if err != nil || fatalResult(rsp) == "" || len(rsp.GetDesired().GetResources()) != 0 {
+					t.Fatalf("unready stack did not stop composition: %v %s", err, fatalResult(rsp))
+				}
+			}
 			stack := requiredStackResource("teamdemo01", "grafana-vending", "True")
 			obj := stack.Items[0].Resource.AsMap()
 			obj["spec"] = map[string]any{"organization": "example-primary", "region": "prod-us-central-0", "usage": "development"}
@@ -81,6 +88,9 @@ func TestExistingSurfaceLookupRounds(t *testing.T) {
 				return
 			}
 			if kind == "GrafanaProvisioningConnection" {
+				req.Observed.Resources[provisioningConnectionConnection] = &fnv1.Resource{Resource: resource.MustStructJSON(`{"metadata":{"name":"existing-connection"}}`)}
+				checkLookupRound(t, req, provisioningConnectionCredentialRequirement)
+				delete(req.Observed.Resources, provisioningConnectionConnection)
 				secret := resource.MustStructJSON(mustJSON(map[string]any{"apiVersion": "v1", "kind": "Secret", "metadata": map[string]any{"name": "dashboards-github-credential", "namespace": "grafana-vending"}, "data": map[string]any{provisioningConnectionCredentialKey: provisioningConnectionMaterialisedKey}}))
 				req.RequiredResources[provisioningConnectionCredentialRequirement] = &fnv1.Resources{Items: []*fnv1.Resource{{Resource: secret}}}
 			}

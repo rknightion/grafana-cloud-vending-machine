@@ -85,6 +85,17 @@ var compositeRenderers = map[string]compositeRenderer{
 	"GrafanaProjectContent":         {render: renderProjectContent, implemented: true},
 }
 
+// Fatal stops Crossplane from fetching requirements. An absent key needs
+// another round, whereas an empty result is already an answer.
+func lookupPending(req *fnv1.RunFunctionRequest, rsp *fnv1.RunFunctionResponse) bool {
+	for key, selector := range rsp.GetRequirements().GetResources() {
+		if _, answered := req.GetRequiredResources()[key]; selector != nil && !answered {
+			return true
+		}
+	}
+	return false
+}
+
 // RunFunction renders desired composed resources from a platform claim.
 func (f *Function) RunFunction(_ context.Context, req *fnv1.RunFunctionRequest) (*fnv1.RunFunctionResponse, error) {
 	rsp := response.To(req, response.DefaultTTL)
@@ -145,13 +156,18 @@ func (f *Function) RunFunction(_ context.Context, req *fnv1.RunFunctionRequest) 
 			}) {
 				reportReferencedStack(rsp, "StackContextPending", "Waiting for trusted context from the referenced stack")
 			}
-			if len(observed) > 0 {
+			if len(observed) > 0 && !lookupPending(req, rsp) {
 				response.Fatal(rsp, errors.New("waiting for observed stack identity; preserving existing composed resources"))
 			} else if err := setAccessCompositeReadiness(rsp, false); err != nil {
 				response.Fatal(rsp, err)
 			}
 			return rsp, nil
 		}
+	}
+	// Both Git renderers refuse to withdraw an existing connection without
+	// its credential. Let Crossplane fetch the Secret before rendering.
+	if len(observed) > 0 && (kind == "GrafanaProvisioningConnection" || kind == "GrafanaProjectContent") && lookupPending(req, rsp) {
+		return rsp, nil
 	}
 	if kind == "GrafanaK6Project" {
 		_, productContextReady = resolvedConfig["_resolvedK6Stack"]
@@ -182,7 +198,7 @@ func (f *Function) RunFunction(_ context.Context, req *fnv1.RunFunctionRequest) 
 			return rsp, nil
 		}
 		if !productContextReady {
-			if len(observed) > 0 {
+			if len(observed) > 0 && !lookupPending(req, rsp) {
 				response.Fatal(rsp, errors.New("waiting for observed OnCall receiver; preserving existing composed resources"))
 			} else if err := setAccessCompositeReadiness(rsp, false); err != nil {
 				response.Fatal(rsp, err)
