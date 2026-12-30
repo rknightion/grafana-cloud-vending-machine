@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.0.5](https://github.com/rknightion/grafana-cloud-vending-machine/compare/v5.0.4...v5.0.5) (2026-12-30)
+
+
+### Documentation
+
+* refresh documentation for changes since c883e80ae7d0 ([#602](https://github.com/rknightion/grafana-cloud-vending-machine/issues/602)) ([d96cc78](https://github.com/rknightion/grafana-cloud-vending-machine/commit/d96cc780425c4299b3fd8afffed08242cbb3173b))
+
 ## [5.0.4](https://github.com/rknightion/grafana-cloud-vending-machine/compare/v5.0.3...v5.0.4) (2026-12-30)
 
 
