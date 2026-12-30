@@ -42,7 +42,7 @@ before requests can be admitted.
 | ESO Helm chart | Manifest-pinned | `deploy/argocd/external-secrets.yaml` (`targetRevision:`) | Last release before the open AWS PushSecret creation regression |
 | Cosign verification image | Manifest tag, immutable digest | `platform/function/install.yaml`, `platform/provider/provider-grafana.yaml` (`cosign/cosign:`) | Verifies the Grafana provider and this repository's function package |
 | Composition function SDK | Go module pin | `platform/function/go.mod` (`github.com/crossplane/function-sdk-go v`) | Pinned by the function Go module |
-| Vending composition function | sha256:8595ec93111d9f9a813d8cba94e844d123e54ff4514a4215f0ed92a18bbd446e | `platform/function/install.yaml` (`function-grafana-vending@sha256:8595ec93111d9f9a813d8cba94e844d123e54ff4514a4215f0ed92a18bbd446e`) | Signed amd64/arm64 package |
+| Vending composition function | sha256:76ac57fa59d0c3da556126239f7008f256340b02e47703fc92f6f6248a73d3d8 | `platform/function/install.yaml` (`function-grafana-vending@sha256:76ac57fa59d0c3da556126239f7008f256340b02e47703fc92f6f6248a73d3d8`) | Signed amd64/arm64 package |
 
 The Grafana Crossplane provider describes itself as experimental and unsupported. The v2.15.0 tag is
 generated from Terraform provider 4.46.0. It is pinned by digest and Cosign-verified against the
@@ -86,7 +86,7 @@ platform/function/install.yaml must pin the resulting signed digest for producti
 
 The supplied install manifest's verification Job is named `verify-function-grafana-vending`; it verifies the pinned function package against this repository's exact main-branch workflow identity before Crossplane installs it. The Job is a `PreSync` hook with `BeforeHookCreation`, so Argo CD deletes the preceding Job before recreating it. When changing the pin, set the same digest in the Job verification argument, the Function's `spec.package` and the table above. Record the publishing run's full commit SHA in the `Package source` comment. Release pull requests run `just check-release-function` to verify that commit against the signing certificate and compare the package inputs.
 
-**Release note:** Versions v5.0.0 to v5.0.2 ran the function package built from `bd0fe6a`. Apply the current install manifest to run the function built from `94399aae58852902d2a42e4906f163a6b3606c59`.
+**Release note:** Versions v5.0.0 to v5.0.2 ran the function package built from `bd0fe6a`. Apply the current install manifest to run the function built from `bb2fcffe04dc96243168c78bfbfd8ca771a3ce63`.
 
 
 ## Releases
