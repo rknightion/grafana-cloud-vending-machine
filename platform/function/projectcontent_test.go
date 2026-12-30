@@ -193,6 +193,19 @@ func projectContentRequest(t *testing.T, xr, config map[string]any, observed map
 	}
 }
 
+func TestExistingProjectContentLookupRounds(t *testing.T) {
+	xr, config, observed, _ := projectContentComplete(t)
+	req := projectContentRequest(t, xr, config, observed)
+	answer := req.RequiredResources
+	req.RequiredResources = nil
+	checkLookupRound(t, req, provisioningConnectionCredentialRequirement)
+	req.RequiredResources = answer
+	rsp, err := (&Function{}).RunFunction(t.Context(), req)
+	if err != nil || fatalResult(rsp) != "" || rsp.GetDesired().GetResources()["git-connection"] == nil {
+		t.Fatalf("git connection not restored: %v %s", err, fatalResult(rsp))
+	}
+}
+
 func TestRunFunctionProjectContentUnrenderable(t *testing.T) {
 	for _, dependency := range []string{"assigned-identity", "git-credential", "backend-endpoint", "conflicting-policy-identity"} {
 		t.Run(dependency, func(t *testing.T) {
@@ -214,7 +227,7 @@ func TestRunFunctionProjectContentUnrenderable(t *testing.T) {
 			}
 			req := projectContentRequest(t, xr, config, observed)
 			if dependency == "git-credential" {
-				req.RequiredResources = nil
+				req.RequiredResources = map[string]*fnv1.Resources{provisioningConnectionCredentialRequirement: {}}
 			}
 			rsp, err := (&Function{log: logging.NewNopLogger()}).RunFunction(context.Background(), req)
 			if err != nil || fatalResult(rsp) == "" || len(rsp.GetResults()) != 1 {

@@ -254,6 +254,21 @@ func TestAlertingRoutingJoinWithCustomAPIGroup(t *testing.T) {
 		t.Errorf("contact point address = %v, want %q", got, address)
 	}
 
+	t.Run("existing integration lookup rounds", func(t *testing.T) {
+		pending := &fnv1.RunFunctionRequest{Meta: req.Meta, Observed: &fnv1.State{
+			Composite: req.Observed.Composite, Resources: map[string]*fnv1.Resource{"contact-point-operations": {Resource: child}},
+		}}
+		checkLookupRound(t, pending, lookup)
+		irm := req.RequiredResources[lookup].Items[0].Resource.AsMap()
+		nestedMap(t, irm, "spec")["integrationType"] = "grafana_alerting"
+		status := nestedMap(t, irm, "status", "alertReceiver")
+		delete(status, "address")
+		status["integrationType"] = "grafana_alerting"
+		status["integrationName"], _, _ = onCallNames(claim.GetName(), "grafana_alerting")
+		pending.RequiredResources = map[string]*fnv1.Resources{lookup: {Items: []*fnv1.Resource{{Resource: resource.MustStructJSON(mustJSON(irm))}}}}
+		checkLookupRound(t, pending, "oncall-integration-teamdemo01")
+	})
+
 	receiver["apiVersion"] = "platform.example.org/v1beta1"
 	req.RequiredResources[lookup].Items[0].Resource = resource.MustStructJSON(mustJSON(receiver))
 	rsp, err = fn.RunFunction(t.Context(), req)
