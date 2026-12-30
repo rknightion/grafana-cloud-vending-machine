@@ -7,7 +7,7 @@ import (
 	"time"
 
 	lua "github.com/yuin/gopher-lua"
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 )
 
 func TestCrossplaneHealth(t *testing.T) {
