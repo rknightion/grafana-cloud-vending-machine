@@ -97,6 +97,10 @@ jobs:
           print("Runtime inputs changed: " + str(changed).lower())
           PY
 
+      - name: Install ripgrep
+        if: steps.runtime-changes.outputs.changed == 'true'
+        run: sudo apt-get update && sudo apt-get install -y ripgrep
+
       - name: Set up Go
         if: steps.runtime-changes.outputs.changed == 'true'
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
