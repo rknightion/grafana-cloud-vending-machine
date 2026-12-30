@@ -1,5 +1,24 @@
 # Changelog
 
+## [5.0.4](https://github.com/rknightion/grafana-cloud-vending-machine/compare/v5.0.3...v5.0.4) (2026-12-30)
+
+
+### Bug Fixes
+
+* pin the signed vending function with pending lookup handling ([#601](https://github.com/rknightion/grafana-cloud-vending-machine/issues/601)) ([272cc25](https://github.com/rknightion/grafana-cloud-vending-machine/commit/272cc2594e543b58f8c4b507fba26ea0e301b422))
+* use consistent history traversal in release checks ([#598](https://github.com/rknightion/grafana-cloud-vending-machine/issues/598)) ([c883e80](https://github.com/rknightion/grafana-cloud-vending-machine/commit/c883e80ae7d0eca992ec3dc913876f0740051d69))
+* wait for pending resource lookups before evaluating readiness ([#599](https://github.com/rknightion/grafana-cloud-vending-machine/issues/599)) ([190597f](https://github.com/rknightion/grafana-cloud-vending-machine/commit/190597f6cffb561fc8a44ea22ac4c6de15f05627))
+
+
+### Documentation
+
+* refresh documentation for changes since 1a486e5b234d ([#593](https://github.com/rknightion/grafana-cloud-vending-machine/issues/593)) ([5705df9](https://github.com/rknightion/grafana-cloud-vending-machine/commit/5705df985d77baaa58227b767d92018cafca1826))
+
+
+### Miscellaneous Chores
+
+* **deps:** update rknightion/.github action to v1.70.1 ([#595](https://github.com/rknightion/grafana-cloud-vending-machine/issues/595)) ([0f7a40b](https://github.com/rknightion/grafana-cloud-vending-machine/commit/0f7a40bd27b46db51d56d68ae56247727cf5a16e))
+
 ## [5.0.3](https://github.com/rknightion/grafana-cloud-vending-machine/compare/v5.0.2...v5.0.3) (2026-12-29)
 
 
