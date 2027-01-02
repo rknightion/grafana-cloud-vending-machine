@@ -1,5 +1,17 @@
 # Changelog
 
+## [5.0.6](https://github.com/rknightion/grafana-cloud-vending-machine/compare/v5.0.5...v5.0.6) (2027-01-02)
+
+
+### Miscellaneous Chores
+
+* **ci:** retire the trigger-docs-sync workflow ([#615](https://github.com/rknightion/grafana-cloud-vending-machine/issues/615)) ([efdfef7](https://github.com/rknightion/grafana-cloud-vending-machine/commit/efdfef718ba5c08db030e6db39de6f2b6d60950b))
+* **deps:** update rknightion/.github action to v1.71.0 ([#605](https://github.com/rknightion/grafana-cloud-vending-machine/issues/605)) ([9f8ec7c](https://github.com/rknightion/grafana-cloud-vending-machine/commit/9f8ec7cfb39c7f7d135a31bf34da474a623e2e80))
+* **deps:** update rknightion/.github action to v1.72.0 ([#606](https://github.com/rknightion/grafana-cloud-vending-machine/issues/606)) ([c58acc0](https://github.com/rknightion/grafana-cloud-vending-machine/commit/c58acc06798dd65442593457ea1f1e5c07861f9b))
+* **deps:** update rknightion/.github action to v1.72.1 ([#612](https://github.com/rknightion/grafana-cloud-vending-machine/issues/612)) ([10532e4](https://github.com/rknightion/grafana-cloud-vending-machine/commit/10532e4e2bd462cb9577a4cb01f091f70f4a70e5))
+* **vended:** sync from rknightion/.github main ([#613](https://github.com/rknightion/grafana-cloud-vending-machine/issues/613)) ([bca6350](https://github.com/rknightion/grafana-cloud-vending-machine/commit/bca6350dd49a0acb70504ce9b1a182eda21b5208))
+* **vended:** sync from rknightion/.github main ([#617](https://github.com/rknightion/grafana-cloud-vending-machine/issues/617)) ([014fafc](https://github.com/rknightion/grafana-cloud-vending-machine/commit/014fafcaaa97252cb7565b936f3c62fdee0b9446))
+
 ## [5.0.5](https://github.com/rknightion/grafana-cloud-vending-machine/compare/v5.0.4...v5.0.5) (2026-12-30)
 
 
